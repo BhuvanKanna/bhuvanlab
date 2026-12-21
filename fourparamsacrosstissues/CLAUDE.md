@@ -83,6 +83,8 @@ fourparam/                    <- all the code (kept separate from the data)
   compute_idk_flr_idx.py           <- idk_flr_idx (old flr_idx, 0 where the floor is the left edge), all 54 tissues + worm -> idk_flr_idx/
   build_tailmodel.py          <- publish new_clg_idx / new_flr_idx to the browser -> docs/tailmodel/ + manifest
   build_gene_type.py          <- publish GENCODE v47 gene_type to the browser -> docs/genetype/ + manifest
+  build_gene_pos.py           <- publish GENCODE v47 chr/start/end to the browser -> docs/genepos/ + manifest
+  build_matched_pct.py        <- expression-matched clg_pct / flr_pct, all 54 tissues -> docs/matched/ + manifest
   utc.py                      <- upper-tail compression (UTC/LTC/VAR), quantile-based, expression-adjusted -> utc/
   simulate_utc.py             <- UTC validation V1-V3 (truncation vs composition) -> utc/simulation.csv
   evaluate_utc.py             <- the locked UTC tests P1-P4, S1 (see utc/PLAN.md) -> utc/evaluation.json
@@ -1120,8 +1122,9 @@ added, removed, renamed or reordered.**
 All three tables (v11 browser, working set, worm) follow one rule:
 
 - **Default view:** `clg_idx`, `flr_idx` (the floor-zeroed one), `clg_z`,
-  `mean`, `std`, `n_excluded`, then R², the tail-model columns where loaded,
-  and gene group.
+  `mean`, `std`, `n_excluded`, then R², `clg_pct` / `flr_pct` where computed,
+  `qc`, the tail-model columns where loaded, and gene group. *All columns* also
+  adds `chr` / `start` at the far right once positions have loaded.
 - **All columns:** the same block first, then every other column in the
   table's order. The **old measures** (`old_flr_idx`, `old_flr_z`, i.e. the
   4-parameter `flr_idx` / `flr_z`) appear **only here**.
@@ -1144,7 +1147,8 @@ uses `manifest.worm.n_strains` (207, the largest `n_obs`, since the worm
 matrix is not in this repo). All three CSV exports append `n_excluded` as the
 last column.
 
-The computed columns R², `flr_idx` and `n_excluded` are **virtual**: not in
+The computed columns R², `flr_idx`, `n_excluded`, `clg_pct`, `flr_pct`, `qc`,
+`chr` and `start` are **virtual**: not in
 the fourparam tables, joined by gene index (R²) or derived from the row. None
 reaches `statCols()`, so every column left of them in the CSV export stays
 byte-identical to `extract_genes.py`.
@@ -1213,6 +1217,76 @@ under *All columns*. Both are categorical filters, and *Protein-coding only*
 / *Non-coding only* set `group is / is not protein_coding`. Both CSV exports
 append `gene_type` as the last column, after `idk_flr_idx`.
 `tests/test_gene_type_sidecar.py` pins the geometry.
+
+### Combining filters with AND / OR
+
+Every filter rule carries a group id `g`. `matchFilterGroups()` reads them one
+of two ways, set by the button drawn between groups (`filterJoin`, and
+`wormFilterJoin` on the worm tab, which shares the `renderFilters(ctx)`
+widget):
+
+- **AND** (default): every group must hold; rules inside a group are ORed —
+  `(clg_idx > 0.2 OR skew < -1) AND n_obs >= 100`.
+- **OR**: any group is enough; rules inside a group are ANDed —
+  `(a AND b) OR c`.
+
+*Add a filter* always starts a new group, so with one rule per group AND is
+exactly the old all-AND behavior. *+ or condition* adds a rule to that group.
+The share link writes `col~op~value` as before, plus a fourth `~group` field
+only when some group holds two or more rules, and `fjoin=or` only in OR mode,
+so a plain view writes the same link it always did and old links open
+unchanged. The *Protein-coding only*, *Non-coding only* and *Analysis-ready
+only* shortcuts each replace their own rule and add it as a new group.
+
+### `qc` and Analysis-ready only
+
+`qc` is a virtual categorical column computed in the page from columns both
+load routes carry (`qcVerdict()`): `pass`, or the first failing step 12 gate in
+the order `no_fit`, `n_lt_30`, `x0_outside`, `sigma_narrow`, `sigma_wide`,
+`floor_20`. The first four reproduce `normality.qc_gates()` exactly (checked
+against `qc/` on kidney cortex, muscle and whole blood: identical counts). The
+floor gate differs on purpose: `qc/`'s `frac_at_floor` needs the raw values, so
+the page uses donors **not detected** (`n_excluded / donors >= 0.20`). That is
+a lower bound on the raw-table `frac_at_floor` (which also counts detected
+values <= -0.75), so the page's gate is a little more lenient: it agrees with
+the raw `qc/` gate on 88-92% of genes in the four tissues checked. *Analysis-ready
+only* sets `qc is pass`. Every CSV export appends `qc`.
+
+### Gene position and region search (`docs/genepos/`, `build_gene_pos.py`)
+
+```bash
+gsutil cp gs://adult-gtex/references/v11/reference-tables/gencode.v47.genes.gtf .
+cd fourparam
+python build_gene_pos.py --gtf ../../gencode.v47.genes.gtf
+```
+
+GTEx's own GENCODE v47 gene GTF (the one the v11 matrices were quantified
+against; all 74,628 ids match). `docs/genepos/gencode_v47_pos.tsv` is one line
+per gene in genes.tsv order, `chr<TAB>start<TAB>end`, `chr` prefix dropped,
+1-based (~1.5 MB). The page fetches it in the background after boot
+(`loadGenePos()`), shows `chr` / `start` under *All columns* (sortable;
+`chr` sorts 1..22, X, Y, M, then by start), and the gene box takes a region —
+`chr21`, `chr21:30,000,000-40,000,000` or `21:30000000-40000000` — and adds
+every gene that overlaps it, in genomic order (`parseRegion()`,
+`addRegion()`). A bare `21` stays a gene-name search. No cytoband file is
+published yet, so bands like `21q22` are not accepted.
+
+### Expression-matched percentiles (`docs/matched/`, `build_matched_pct.py`)
+
+```bash
+cd fourparam
+python build_matched_pct.py                 # all 54 tissues, ~16 MB
+```
+
+`clg_pct` / `flr_pct`: within one tissue, the fitted rows (fit_success True,
+finite `mean`) are split into 20 equal-count bins by `mean`, and each row's
+clg_idx / flr_idx (the idk_flr_idx, as on screen) is scored as the share of
+its own bin it beats strictly, `100 * below / n`, floored to 0-99. An index of 0
+beats nobody and reads 0. QC gates are not applied to the reference set.
+Fixed width like `tailmodel/`: per gene two 2-char fields in genes.tsv order,
+keyed by tissue, blank where the gene has no fitted row. Shown in the compact
+view after R²; both CSV exports append them. Re-run after any regeneration.
+`tests/test_gene_pos_matched_sidecars.py` pins both files' geometry.
 
 ### Pasting a gene list
 
