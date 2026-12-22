@@ -286,6 +286,57 @@ select:hover { border-color: var(--accent); }
   border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash);
 }
 .filterempty { margin: 0; font-size: .82rem; color: var(--muted); }
+.qcfail { color: var(--muted); font-family: var(--mono); font-size: .92em; }
+
+/* ---------- two-curves note ---------- */
+.curvehelp { margin: 10px 16px 0; font-size: .82rem; color: var(--muted); }
+.curvehelp[hidden] { display: none; }
+.curvehelp summary { cursor: pointer; color: var(--accent); width: max-content; }
+.curvehelp p { margin: 6px 0; max-width: 78ch; }
+.curvehelp strong { color: var(--ink); }
+
+/* ---------- gene x tissue matrix + heat map ---------- */
+.matrixbar { gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--rule-soft); }
+.mxlabel { font-size: .8rem; color: var(--muted); }
+.mxselect { width: auto; font-size: .82rem; padding: 5px 26px 5px 8px; }
+.heatarea[hidden] { display: none; }
+.heatwrap { position: relative; margin: 0 16px; border: 1px solid var(--rule-soft);
+  border-radius: var(--r); background: var(--surface); touch-action: none; }
+.heatwrap canvas { display: block; width: 100%; cursor: crosshair; }
+.heatwrap canvas.dragging { cursor: grabbing; }
+.heattools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  padding: 10px 16px; font-size: .8rem; color: var(--muted); }
+.heattools .zoom { display: inline-flex; gap: 4px; }
+.heattools .zoom .btn { padding: 4px 10px; min-width: 34px; }
+.heatscale { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: .74rem; }
+.heatscale .bar { width: 140px; height: 10px; border-radius: 2px; border: 1px solid var(--rule-soft); }
+.heatscale .nil { width: 14px; height: 10px; border: 1px solid var(--rule); border-radius: 2px;
+  background: repeating-linear-gradient(135deg, var(--surface) 0 3px, var(--rule) 3px 4px); }
+.heattip { position: absolute; pointer-events: none; z-index: 5; background: var(--ink);
+  color: var(--paper); font-family: var(--mono); font-size: .74rem; padding: 5px 8px;
+  border-radius: var(--r); white-space: nowrap; box-shadow: var(--shadow); }
+.heattip[hidden] { display: none; }
+.heatnote { padding: 0 16px 12px; font-size: .78rem; color: var(--muted); }
+/* AND/OR groups. A group with one rule draws exactly like the old flat list;
+   a group with two or more gets a thin left rule so the bracket is visible. */
+.filtergroup { display: flex; flex-direction: column; gap: 5px; }
+.filtergroup.multi {
+  border-left: 2px solid var(--accent); padding: 2px 0 2px 9px;
+}
+.filterjoin {
+  font-family: var(--mono); font-size: .7rem; letter-spacing: .06em;
+  color: var(--muted); text-transform: uppercase;
+}
+.filtergroup .filterjoin { padding-left: 2px; }
+.filterbetween { display: flex; align-items: center; gap: 8px; }
+.filterbetween .joinbtn {
+  font-family: var(--mono); font-size: .7rem; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--accent); background: var(--accent-wash);
+  border: 1px solid var(--rule); border-radius: var(--r); padding: 2px 8px;
+  cursor: pointer;
+}
+.filterbetween .joinbtn:hover { border-color: var(--accent); }
+.filtergroup .addor { align-self: flex-start; font-size: .76rem; }
 
 /* ---------- "a newer build is live" notice ---------- */
 .updatebanner {
@@ -489,6 +540,9 @@ thead th .sub {
   padding: 11px 16px; border-top: 1px solid var(--rule-soft);
   font-size: .76rem; color: var(--muted);
 }
+/* Without this the flex display above beat the hidden attribute, so the
+   legend showed under an empty or filtered-out table. */
+.legend[hidden] { display: none; }
 .legend .key { display: inline-flex; align-items: center; gap: 7px; }
 /* The two prose keys explain a whole column each, so they wrap and sit on their
    own line under the swatch row rather than fighting it for space. */
@@ -774,6 +828,10 @@ table.t-sel thead th.col-gene, table.t-sel tbody td.col-gene {
 }
 table.t-sel thead th.col-gene { z-index: 4; }
 table.t-sel tbody td.col-gene { z-index: 1; }
+/* The worm table has no checkbox column, so its gene column is the first one
+   and pins at 0. Without this it inherited the 38px offset above and slid over
+   the first 38px of the Fitted curve column, header and cells alike. */
+table.t-sel.t-nocheck thead th.col-gene, table.t-sel.t-nocheck tbody td.col-gene { left: 0; }
 table.t-sel thead th.col-gene::after, table.t-sel tbody td.col-gene::after {
   content: ""; position: absolute; top: 0; right: 0; bottom: -1px;
   width: 1px; background: var(--rule-soft);
@@ -1105,7 +1163,7 @@ tbody tr.picked:hover td { background: var(--accent-wash); filter: brightness(.9
             <input id="geneInput" type="text" autocomplete="off" spellcheck="false"
                    role="combobox" aria-expanded="false" aria-autocomplete="list"
                    aria-controls="suggest" aria-labelledby="genesLabel"
-                   placeholder="Leave empty for every gene — or ALDH2, APP, ENSG00000111275…">
+                   placeholder="Leave empty for every gene — or ALDH2, APP, ENSG00000111275, chr21:30,000,000-40,000,000…">
           </div>
           <div class="suggest" id="suggest" hidden role="listbox" aria-label="Gene matches"></div>
           <div class="quick">
@@ -1131,6 +1189,9 @@ tbody tr.picked:hover td { background: var(--accent-wash); filter: brightness(.9
             <button class="linkbtn" id="addFilter" type="button">Add a filter</button>
             <span class="sep">&middot;</span>
             <button class="linkbtn" id="clearFilters" type="button" disabled>Clear filters</button>
+            <span class="sep">&middot;</span>
+            <button class="linkbtn" id="onlyReady" type="button"
+                    title="qc is pass: the Data Flowchart's step 12 gates (fit ok, n ≥ 30, x0 in range, σ 5–100% of the span, under 20% of donors undetected)">Analysis-ready only</button>
             <span class="sep">&middot;</span>
             <button class="linkbtn" id="onlyCoding" type="button"
                     title="GENCODE gene_type is protein_coding">Protein-coding only</button>
@@ -1158,9 +1219,40 @@ tbody tr.picked:hover td { background: var(--accent-wash); filter: brightness(.9
         <button class="btn" id="toggleCols" type="button" aria-pressed="false">All columns</button>
         <button class="btn" id="download" type="button" disabled>Download CSV</button>
       </div>
+      <div class="statusbar matrixbar">
+        <label class="mxlabel" for="matrixMetric">Gene × tissue matrix of</label>
+        <select id="matrixMetric" class="mxselect" aria-label="Value in each matrix cell"></select>
+        <label class="mxlabel" for="matrixOrder">genes ordered by</label>
+        <select id="matrixOrder" class="mxselect" aria-label="Order of genes in the matrix">
+          <option value="rowmean">row average, high first</option>
+          <option value="name">gene name</option>
+          <option value="position">chromosome position</option>
+          <option value="selection">table order</option>
+        </select>
+        <span class="spacer"></span>
+        <button class="btn" id="heatToggle" type="button" aria-pressed="false" disabled>Heat map</button>
+        <button class="btn" id="downloadMatrix" type="button" disabled>Download matrix</button>
+      </div>
       <div class="progress" id="progress" hidden><i></i></div>
       <div class="banner" id="staleBanner" hidden></div>
+      <details class="curvehelp" id="curveHelp" hidden>
+        <summary>Reading the two curves</summary>
+        <p>Both columns draw the <strong>same fitted bell</strong> for the row; only the
+          horizontal axis changes.</p>
+        <p><strong>Fitted curve</strong> uses the gene's own expression scale (log2),
+          running from its lowest to its highest donor. The shaded part is where donors
+          actually are and the red line is the highest one, the ceiling. It shows the
+          shape of one gene, but every row has its own axis, so a wide bell in one row
+          and a narrow bell in another say nothing about each other.</p>
+        <p><strong>Curve coverage</strong> puts every row on the same ruler: four
+          standard deviations either side of the peak. The solid band is the slice of
+          the bell the donors cover, and the red line sits at <code>clg_z</code>. A red
+          line close to the peak means the data stops early on the high side. A thin
+          sliver means the bell is far wider than the data, so the fit is guessing.
+          Use this one to compare rows.</p>
+      </details>
       <div id="resultArea"></div>
+      <div id="heatArea" class="heatarea" hidden></div>
       <div class="legend" id="legend" hidden>
         <span class="key"><span class="swatch f"></span> observed range, <code>min</code> to <code>x_max</code></span>
         <span class="key"><span class="swatch o"></span> modeled below <code>min</code>, never observed</span>
@@ -1250,6 +1342,22 @@ tbody tr.picked:hover td { background: var(--accent-wash); filter: brightness(.9
       </div>
       <div class="progress" id="wormProgress" hidden><i></i></div>
       <dl class="wormstats" id="wormStats" hidden></dl>
+      <details class="curvehelp" id="wormCurveHelp" hidden>
+        <summary>Reading the two curves</summary>
+        <p>Both columns draw the <strong>same fitted bell</strong> for the row; only the
+          horizontal axis changes.</p>
+        <p><strong>Fitted curve</strong> uses the gene's own expression scale (log2),
+          running from its lowest to its highest donor. The shaded part is where donors
+          actually are and the red line is the highest one, the ceiling. It shows the
+          shape of one gene, but every row has its own axis, so a wide bell in one row
+          and a narrow bell in another say nothing about each other.</p>
+        <p><strong>Curve coverage</strong> puts every row on the same ruler: four
+          standard deviations either side of the peak. The solid band is the slice of
+          the bell the donors cover, and the red line sits at <code>clg_z</code>. A red
+          line close to the peak means the data stops early on the high side. A thin
+          sliver means the bell is far wider than the data, so the fit is guessing.
+          Use this one to compare rows.</p>
+      </details>
       <div id="wormArea"></div>
       <div class="legend" id="wormLegend" hidden>
         <span class="key"><span class="swatch f"></span> observed range, <code>min</code> to <code>x_max</code></span>
@@ -1347,6 +1455,31 @@ tbody tr.picked:hover td { background: var(--accent-wash); filter: brightness(.9
           large tissue and exceptional in a small one. Blank when there is no
           fit.</dd>
 
+        <dt>clg_pct, flr_pct <span class="csv">expression-matched percentile</span></dt>
+        <dd>Where this row's clg_idx (or flr_idx) ranks among genes with
+          <strong>similar expression in the same tissue</strong>: the tissue's
+          fitted genes are split into 20 equal-size groups by <em>mean</em>,
+          and the number is the share of the gene's own group that it beats,
+          0 to 99. Both indices rise with expression, so sort on these rather
+          than on the raw index to stop rediscovering expression level. An
+          index of exactly 0 beats nobody and reads 0, so a clg_pct above 0
+          always means a non-zero ceiling. Blank when the gene has no fit in
+          that tissue.</dd>
+
+        <dt>qc</dt>
+        <dd>The Data Flowchart's step 12 gates, checked on this row:
+          <em>pass</em>, or the first gate it fails —
+          <code>no_fit</code>; <code>n_lt_30</code> (fewer than 30 detected
+          donors); <code>x0_outside</code> (the fitted peak is outside
+          <em>min</em> to <em>max</em>); <code>sigma_narrow</code> or
+          <code>sigma_wide</code> (σ under 5% or over 100% of the data's
+          span); <code>floor_20</code> (20% or more of the tissue's donors
+          not detected, i.e. <em>n_excluded</em> / donors). <strong>Analysis-ready
+          only</strong> under the filters keeps the <em>pass</em> rows. The floor
+          gate counts donors at TPM 0; the separate <code>qc/</code> tables also
+          count detected donors at TPM 0.19 or below, so they are a little
+          stricter.</dd>
+
         <dt>new_clg_idx, new_flr_idx <span class="csv">CSV: clg_missing, flr_missing</span></dt>
         <dd>Only for tissues where the tail model has been run (so far
           skeletal muscle). The estimated <strong>fraction of donors
@@ -1423,6 +1556,13 @@ tbody tr.picked:hover td { background: var(--accent-wash); filter: brightness(.9
         <dt>gene type</dt>
         <dd>The detailed GENCODE v47 gene_type behind <em>group</em>, e.g.
           lncRNA, miRNA or processed_pseudogene.</dd>
+
+        <dt>chr, start</dt>
+        <dd>The gene's chromosome and start position (GENCODE v47, GRCh38,
+          1-based). Sorting on <em>chr</em> orders rows by position. Typing a
+          region such as <code>chr21</code> or
+          <code>chr21:30,000,000-40,000,000</code> into the gene box adds every
+          gene that overlaps it.</dd>
       </dl>
 
       <h3>Only in CSV downloads</h3>
@@ -1443,6 +1583,31 @@ tbody tr.picked:hover td { background: var(--accent-wash); filter: brightness(.9
           gene page, and the count in its tallest bin. Approximate; not for
           analysis.</dd>
       </dl>
+      <p>Every download ends with <code>qc</code>, <code>clg_pct</code>,
+        <code>flr_pct</code>, <code>chr</code> and <code>start</code>, after
+        <em>n_excluded</em>, so the columns before them keep their place.</p>
+
+      <h3>Gene × tissue matrix and heat map</h3>
+      <p>The bar under the results pivots the rows on screen into one row per gene
+        and one column per tissue, holding the value you pick (clg_idx, flr_idx,
+        clg_pct, flr_pct, clg_z, mean, std, R² or n). <strong>Download
+        matrix</strong> saves just that grid as a CSV; <strong>Heat map</strong>
+        draws it. Filters apply to both, and a gene × tissue pair with no row is
+        left blank (hatched on the map), never 0. On the map, scroll to zoom, drag
+        to move, hover for the value and click a cell to open the gene page.
+        Indices and R² color on their full 0–1 range and the percentiles on 0–99;
+        the other values stretch from the 2nd to the 98th percentile, so one
+        extreme fit cannot wash out the rest.</p>
+
+      <h3>Combining filters</h3>
+      <p>Each <strong>Add a filter</strong> starts a new group. <strong>+ or
+        condition</strong> adds a rule to that group. The button between groups
+        switches how they combine: with <strong>AND</strong>, every group must
+        hold and the rules inside a group are alternatives, as in
+        <code>(clg_idx &gt; 0.2 OR skew &lt; −1) AND n ≥ 100</code>; with
+        <strong>OR</strong>, any one group is enough and the rules inside a
+        group must all hold. The groups ride in <em>Copy link to this
+        view</em>, and old links still open as plain AND filters.</p>
 
       <h3>Worm data tab</h3>
       <p>The same columns, fit the same way, with three differences: the gene
@@ -1999,7 +2164,7 @@ const GENES_URL    = "genes.tsv";
    `BUILD_ID` and version.json are both written by docs/stamp_version.py --
    run it after editing this file, or the two silently drift apart.
    ===================================================================== */
-const BUILD_ID = "1cbffd054c2d";
+const BUILD_ID = "dbdc3f7f87ed";
 const VERSION_URL = "version.json";
 const UPDATE_RECHECK_MS = 5 * 60 * 1000;
 
@@ -2068,7 +2233,7 @@ const HIDDEN_COLS = new Set(["gene", "genename", "hist", "hist_max", "r_squared"
 /* Sorting: numbers sort high-to-low on the first click, since the top of a
    metric is what one is usually after; names and categories sort A-Z. */
 const TEXT_SORT_COLS = new Set(["__gene", "__tissue", "__gene_group", "__gene_type",
-                                "fit_success"]);
+                                "fit_success", "__qc", "__chr"]);
 function firstSortDir(col) { return TEXT_SORT_COLS.has(col) ? 1 : -1; }
 
 /* dist_class does not live in the fourparam tables — it comes from qc/, joined
@@ -2123,7 +2288,6 @@ const IDK_FLOOR = -0.75;
    the raw tables keep every value, so their constant n_obs is the donor count
    (build_gui_data.py donor_counts()). The worm table uses manifest.worm.n_strains. */
 const N_EXCL_COL = "__n_excluded";
-const JOINED_COLS = [R2_COL, IDK_FLR_IDX_COL, NEW_CLG_IDX_COL, NEW_FLR_IDX_COL, N_EXCL_COL];
 
 /* GENCODE gene_type, from genetype/ (build_gene_type.py): one character per
    gene in genes.tsv order, like qc/, but one file for every tissue because the
@@ -2134,6 +2298,40 @@ const GENE_TYPE_COL = "__gene_type";
 const GENE_GROUP_COL = "__gene_group";
 const GENE_GROUP_ORDER = ["protein_coding", "lncRNA", "small_ncRNA",
                           "pseudogene", "IG_TR", "other"];
+
+/* qc: the Data Flowchart's step 12 gates, computed per row from columns both
+   load routes carry (fit_success, n_obs, x0, w, min, max) plus the tissue's
+   donor count. "pass" when every gate holds, otherwise the FIRST gate the row
+   fails, in this order. The gates are normality.qc_gates():
+     no_fit        fit_success is not True
+     n_lt_30       n_obs < 30 detected donors
+     x0_outside    the fitted peak x0 lies outside [min, max]
+     sigma_narrow  sigma = |w|/sqrt(2) under 5% of the span max - min
+     sigma_wide    sigma over 100% of the span
+     floor_20      20% or more of the tissue's donors were not detected
+                   (TPM 0, the rows the excluded table dropped: n_excluded/donors)
+   The last gate reads the floor as "not detected", because that is what an
+   excluded-table row can see; qc/'s frac_at_floor (values <= -0.75 among the
+   detected) needs the raw values and exists for five tissues only. */
+const QC_COL = "__qc";
+const QC_ORDER = ["pass", "no_fit", "n_lt_30", "x0_outside",
+                  "sigma_narrow", "sigma_wide", "floor_20"];
+const QC_MIN_OBS = 30, QC_SIGMA_LO = 0.05, QC_SIGMA_HI = 1.0, QC_FLOOR_FRAC = 0.20;
+
+/* chr / start: GENCODE v47 position (GRCh38, 1-based), from genepos/ in
+   genes.tsv order -- one file for every tissue, like genetype/. */
+const CHR_COL = "__chr", START_COL = "__start";
+const POS_COLS = [CHR_COL, START_COL];
+/* clg_pct / flr_pct: the share of genes with similar expression (same tissue,
+   same `mean` bin) that this row's clg_idx / flr_idx beats, 0-99. From
+   matched/, fixed-width like r2/; see build_matched_pct.py. */
+const CLG_PCT_COL = "__clg_pct", FLR_PCT_COL = "__flr_pct";
+const PCT_COLS = [CLG_PCT_COL, FLR_PCT_COL];
+
+/* Numeric columns not in the fourparam tables: joined by gene index or derived
+   from the row. joinedValueOf() answers for every one of them. */
+const JOINED_COLS = [R2_COL, IDK_FLR_IDX_COL, NEW_CLG_IDX_COL, NEW_FLR_IDX_COL, N_EXCL_COL,
+                     START_COL, CLG_PCT_COL, FLR_PCT_COL];
 
 /* Column names as the browser shows them in tooltips, filters and CSV
    exports. The data files keep their original names (`flr_idx`, `idk_flr_idx`); only
@@ -2162,6 +2360,11 @@ const SHORT_LABEL = {
   [N_EXCL_COL]: "n_excluded",
   [GENE_TYPE_COL]: "gene type",
   [GENE_GROUP_COL]: "group",
+  [QC_COL]: "qc",
+  [CHR_COL]: "chr",
+  [START_COL]: "start",
+  [CLG_PCT_COL]: "clg_pct",
+  [FLR_PCT_COL]: "flr_pct",
   // The worm table carries R^2 as a real column rather than a join, so the
   // label has to exist under its own name too.
   r_squared: "R²",
@@ -2169,7 +2372,7 @@ const SHORT_LABEL = {
 };
 
 // Columns where more decimal places actually matter.
-const DECIMALS = { n_obs: 0, __n_excluded: 0 };
+const DECIMALS = { n_obs: 0, __n_excluded: 0, __start: 0, __clg_pct: 0, __flr_pct: 0 };
 
 let manifest = null;
 let GID = [], SYM = [], SYMU = [], NOVER = [], NOVERU = [], SHARD = [];
@@ -2182,9 +2385,16 @@ let geneMajor = null;              // manifest.gene_major, when shards exist
 
 let selected = [];                 // array of gene-index integers
 let selectedTissues = [];          // array of tissue names
-/* Column filters: {col, op, value}, ANDed. Applied to the rows already in
-   memory, never at fetch time -- see the block above renderFilters(). */
+/* Column filters: {col, op, value, g}. Rules that share a group id `g` form one
+   group; see matchFilterGroups() for how groups and rules combine. Applied to
+   the rows already in memory, never at fetch time -- see the block above
+   renderFilters(). */
 let filters = [];
+/* How the groups combine: "and" (every group must hold, rules inside a group
+   are ORed) or "or" (any group may hold, rules inside a group are ANDed). */
+let filterJoin = "and";
+let nextFilterGroup = 1;
+function newFilterGroup() { return nextFilterGroup++; }
 /* The one table kind the browser serves. The raw tables -- every finite value,
    zero-expression spike included -- are gone from the manifest: the spike drags
    the fit, so every analysis here worked off the excluded tables anyway and the
@@ -2605,7 +2815,183 @@ function joinedValueOf(r, col) {
   if (col === R2_COL) return rSquaredOf(r);
   if (col === IDK_FLR_IDX_COL) return idkFlrIdxOf(r);
   if (col === N_EXCL_COL) return nExcludedOf(r);
+  if (col === START_COL) return geneStartOf(r.gi);
+  if (PCT_COLS.includes(col)) return matchedOf(r, col);
   return tailOf(r, col);
+}
+
+/* One gate verdict from a getter over the row's own fields, so the selection
+   table (r.fields) and the working set (stored e.v) share it. */
+function qcVerdict(get, tissue) {
+  const fit = String(get("fit_success") ?? "").trim().toLowerCase() === "true";
+  if (!fit) return "no_fit";
+  const num = (c) => { const v = get(c); return v === "" || v == null ? NaN : Number(v); };
+  const n = num("n_obs");
+  if (!(n >= QC_MIN_OBS)) return "n_lt_30";
+  const x0 = num("x0"), lo = num("min"), hi = num("max"), w = num("w");
+  if (!(Number.isFinite(x0) && Number.isFinite(lo) && Number.isFinite(hi) &&
+        lo <= x0 && x0 <= hi)) return "x0_outside";
+  const span = hi - lo;
+  const ratio = Number.isFinite(w) ? (span > 0 ? (Math.abs(w) / Math.SQRT2) / span : Infinity) : NaN;
+  if (!(ratio >= QC_SIGMA_LO)) return "sigma_narrow";
+  if (!(ratio <= QC_SIGMA_HI)) return "sigma_wide";
+  const d = manifest.donors ? Number(manifest.donors[tissue]) : NaN;
+  if (Number.isFinite(d) && d > 0 && (d - n) / d >= QC_FLOOR_FRAC) return "floor_20";
+  return "pass";
+}
+
+function qcOf(r) {
+  return qcVerdict((c) => {
+    const i = loadedColIdx ? loadedColIdx[c] : undefined;
+    return i === undefined ? "" : r.fields[i];
+  }, r.tissue);
+}
+
+/* ---------------------------------------------------------------------
+   Gene position (genepos/)
+
+   One line per gene in genes.tsv order, "chr<TAB>start<TAB>end". ~1.5 MB, so
+   it is fetched in the background after boot rather than awaited; the region
+   search waits for it, and the columns read "-" until it lands.
+   --------------------------------------------------------------------- */
+let POS_CHR = null, POS_START = null, POS_END = null;
+let genePosPromise = null;
+
+function loadGenePos() {
+  if (genePosPromise) return genePosPromise;
+  const gp = manifest.gene_pos;
+  if (!gp || !gp.available) { genePosPromise = Promise.resolve(false); return genePosPromise; }
+  genePosPromise = (async () => {
+    try {
+      const res = await fetch(localUrl(`${gp.base_url}/${gp.file}`));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const lines = (await res.text()).split("\n");
+      // One line per gene or nothing: a short file would shift every position.
+      if (lines.length < GID.length) return false;
+      const chr = new Array(GID.length), st = new Int32Array(GID.length),
+            en = new Int32Array(GID.length);
+      for (let i = 0; i < GID.length; i++) {
+        const p = lines[i].split("\t");
+        chr[i] = p.length >= 3 ? p[0] : "";
+        st[i] = p.length >= 3 ? Number(p[1]) : 0;
+        en[i] = p.length >= 3 ? Number(p[2]) : 0;
+      }
+      POS_CHR = chr; POS_START = st; POS_END = en;
+      return true;
+    } catch (err) {
+      return false;
+    }
+  })();
+  return genePosPromise;
+}
+
+function geneChrOf(gi) { return POS_CHR && POS_CHR[gi] ? POS_CHR[gi] : null; }
+function geneStartOf(gi) { return POS_CHR && POS_CHR[gi] ? POS_START[gi] : null; }
+
+/* Chromosomes sort 1..22, X, Y, M rather than as text. */
+function chrRank(c) {
+  if (!c) return 99;
+  const n = Number(c);
+  if (Number.isFinite(n)) return n;
+  return { X: 23, Y: 24, M: 25, MT: 25 }[c.toUpperCase()] ?? 90;
+}
+
+/* "chr21", "chr21:30,000,000-40,000,000", "21:30000000-40000000", "chrX:1-5e6"
+   is not accepted (no exponents). A bare "21" is a gene-name search, not a
+   region, so the chr prefix is required unless a range follows. */
+function parseRegion(text) {
+  const t = String(text).trim().replace(/[,\s]/g, "");
+  const m = /^(?:chr)?([0-9]{1,2}|X|Y|M|MT)(?::(\d+)(?:-(\d+))?)?$/i.exec(t);
+  if (!m) return null;
+  if (!/^chr/i.test(t) && m[2] === undefined) return null;
+  let chrom = m[1].toUpperCase();
+  if (chrom === "MT") chrom = "M";
+  if (/^\d+$/.test(chrom)) {
+    const n = Number(chrom);
+    if (n < 1 || n > 22) return null;
+    chrom = String(n);
+  }
+  const start = m[2] === undefined ? 1 : Number(m[2]);
+  const end = m[3] === undefined ? (m[2] === undefined ? Infinity : start) : Number(m[3]);
+  if (!(end >= start)) return null;
+  return { chrom, start, end,
+           label: `chr${chrom}` + (m[2] === undefined ? "" :
+             `:${start.toLocaleString()}-${Number.isFinite(end) ? end.toLocaleString() : ""}`) };
+}
+
+/* Genes that overlap the region, in genomic order. */
+function genesInRegion(reg) {
+  const out = [];
+  for (let i = 0; i < GID.length; i++) {
+    if (POS_CHR[i] === reg.chrom && POS_END[i] >= reg.start && POS_START[i] <= reg.end) out.push(i);
+  }
+  out.sort((a, b) => POS_START[a] - POS_START[b]);
+  return out;
+}
+
+async function addRegion(reg, boxId = "geneWarn") {
+  const box = $(boxId);
+  if (box) { box.innerHTML = `Looking up genes in <b>${escapeHtml(reg.label)}</b>…`; box.hidden = false; }
+  const ok = await loadGenePos();
+  if (!ok) {
+    if (box) box.innerHTML = "Gene positions could not be loaded, so a region cannot be searched.";
+    return;
+  }
+  const found = genesInRegion(reg);
+  const before = selected.length;
+  for (const gi of found) if (!selected.includes(gi)) selected.push(gi);
+  const added = selected.length - before;
+  if (added) { renderChips(); markStale(); }
+  if (box) {
+    box.innerHTML = found.length
+      ? `<b>${found.length.toLocaleString()}</b> gene${found.length === 1 ? "" : "s"} in ` +
+        `<b>${escapeHtml(reg.label)}</b> (GENCODE v47, GRCh38) · <b>${added.toLocaleString()}</b> added` +
+        (found.length - added ? ` · ${found.length - added} already chosen` : "") +
+        `. Add a <code>group</code> filter to keep protein-coding genes only.`
+      : `No genes overlap <b>${escapeHtml(reg.label)}</b>.`;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Expression-matched percentiles (matched/)
+
+   Same fixed-width trade as tailmodel/: per gene `width` characters for each
+   of manifest.matched.fields (clg_pct, flr_pct), in genes.tsv order, keyed by
+   tissue. Blank where the gene has no fitted row in that tissue.
+   --------------------------------------------------------------------- */
+const matchedCache = new Map();     // tissue -> string | null
+
+async function getMatchedValues(tissue) {
+  if (matchedCache.has(tissue)) return matchedCache.get(tissue);
+  const mt = manifest.matched;
+  const name = mt && mt.available && mt.files && mt.files[tissue];
+  if (!name) { matchedCache.set(tissue, null); return null; }
+  try {
+    const res = await fetch(localUrl(`${mt.base_url}/${name}`));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    const want = mt.width * mt.fields.length * GID.length;
+    matchedCache.set(tissue, text.length >= want ? text : null);
+  } catch (err) {
+    matchedCache.set(tissue, null);
+  }
+  return matchedCache.get(tissue);
+}
+
+function matchedOf(row, col) {
+  const text = matchedCache.get(row.tissue);
+  if (!text) return null;
+  const mt = manifest.matched;
+  const f = mt.fields.indexOf(col.replace(/^__/, ""));
+  if (f < 0) return null;
+  const field = text.substr((row.gi * mt.fields.length + f) * mt.width, mt.width);
+  if (!field.trim()) return null;
+  const v = Number(field);
+  return Number.isFinite(v) ? v : null;
+}
+
+function matchedLoaded() {
+  return loadedRows.some((r) => matchedCache.get(r.tissue));
 }
 
 /* ---------------------------------------------------------------------
@@ -2921,15 +3307,46 @@ function visibleStatCols(header, all) {
                          : c === N_EXCL_COL ? !!manifest.donors && stats.includes("n_obs")
                          : stats.includes(c);
   const compact = COMPACT_COLS.filter(virtualOk)
-    .concat(R2_COL, tailLoaded() ? TAIL_COLS : [],
+    .concat(R2_COL, matchedLoaded() ? PCT_COLS : [], QC_COL,
+            tailLoaded() ? TAIL_COLS : [],
             geneTypeText ? GENE_GROUP_COL : []);
   if (!all) return compact;
   // Compact block keeps its position and order; the remainder follows in the
   // table's own order. Toggling "All columns" therefore only ever appends.
   const shown = new Set(compact);
   return compact.concat(stats.filter((c) => !shown.has(c)),
-                        geneTypeText ? GENE_TYPE_COL : []);
+                        geneTypeText ? GENE_TYPE_COL : [],
+                        POS_CHR ? POS_COLS : []);
 }
+
+const QC_TITLE = {
+  pass: "Passes every step 12 gate",
+  no_fit: "The 4-parameter fit failed",
+  n_lt_30: "Fewer than 30 detected donors",
+  x0_outside: "The fitted peak x0 lies outside the observed range",
+  sigma_narrow: "Sigma is under 5% of the data's span (fit collapsed)",
+  sigma_wide: "Sigma is over 100% of the data's span",
+  floor_20: "20% or more of the tissue's donors were not detected (TPM 0)"
+};
+function qcCellHtml(v) {
+  const t = escapeHtml(QC_TITLE[v] || v);
+  return v === "pass"
+    ? `<td class="tl"><span style="color:var(--ok)" title="${t}">pass</span></td>`
+    : `<td class="tl"><span class="qcfail" title="${t}">${escapeHtml(v)}</span></td>`;
+}
+
+/* The two curve columns. Both draw the SAME fitted bell; they differ only in
+   the x-axis. Said in the header tooltips and in the "Reading the two curves"
+   note above each table, because the legend under the table is easy to miss. */
+const CURVE_HEADS =
+  '<th class="tl nosort" title="The fitted bell drawn on this gene\'s own expression scale (log2), ' +
+  'from its lowest to its highest donor. Shows the shape of this one gene. Each row has its own ' +
+  'x-axis, so do not compare widths between rows.">Fitted curve' +
+  '<span class="sub">this gene\'s own scale</span></th>' +
+  '<th class="tl nosort" title="The same bell placed on one shared ruler, 4 standard deviations ' +
+  'either side of the peak. The solid band is the part of the bell the donors actually cover, and ' +
+  'the red line is the ceiling (clg_z). Rows are comparable.">Curve coverage' +
+  '<span class="sub">same ruler for every row</span></th>';
 
 function kindLabelOf(kind) {
   const spec = manifest.table_kinds.find((k) => k.id === kind);
@@ -2949,7 +3366,8 @@ function kindLabelOf(kind) {
    threshold does not blank the table while it is being typed.
    ===================================================================== */
 const FILTER_SKIP = HIDDEN_COLS;
-const CATEGORICAL_COLS = new Set(["fit_success", GENE_TYPE_COL, GENE_GROUP_COL]);
+const CATEGORICAL_COLS = new Set(["fit_success", GENE_TYPE_COL, GENE_GROUP_COL,
+                                  QC_COL, CHR_COL]);
 const NUM_OPS = [[">=", "\u2265"], [">", ">"], ["<=", "\u2264"], ["<", "<"],
                  ["==", "="], ["!=", "\u2260"]];
 const CAT_OPS = [["==", "is"], ["!=", "is not"]];
@@ -2961,9 +3379,12 @@ function filterCols() {
     .filter((c) => !FILTER_SKIP.has(c));
   const tm = manifest.tailmodel;
   const gt = manifest.gene_type;
+  const mt = manifest.matched, gp = manifest.gene_pos;
   return base.concat(R2_COL, IDK_FLR_IDX_COL, manifest.donors ? N_EXCL_COL : [],
+                     QC_COL, mt && mt.available ? PCT_COLS : [],
                      tm && tm.available ? TAIL_COLS : [],
-                     gt && gt.available ? [GENE_GROUP_COL, GENE_TYPE_COL] : []);
+                     gt && gt.available ? [GENE_GROUP_COL, GENE_TYPE_COL] : [],
+                     gp && gp.available ? POS_COLS : []);
 }
 
 function opsFor(col) { return CATEGORICAL_COLS.has(col) ? CAT_OPS : NUM_OPS; }
@@ -2980,6 +3401,10 @@ function catOptionsFor(col) {
   if (col === "fit_success") return ["True", "False"];
   if (col === DIST_COL) return Object.keys(DIST_LABEL);
   if (col === GENE_GROUP_COL) return GENE_GROUP_ORDER;
+  if (col === QC_COL) return QC_ORDER;
+  if (col === CHR_COL) {
+    return Array.from({ length: 22 }, (_, i) => String(i + 1)).concat("X", "Y", "M");
+  }
   if (col === GENE_TYPE_COL && manifest.gene_type) {
     return Object.values(manifest.gene_type.classes).sort();
   }
@@ -2993,6 +3418,8 @@ function filterValueOf(r, col) {
   }
   if (col === DIST_COL) return distClassOf(r) || "";
   if (col === GENE_TYPE_COL || col === GENE_GROUP_COL) return geneTypeCol(r, col) || "";
+  if (col === QC_COL) return qcOf(r);
+  if (col === CHR_COL) return geneChrOf(r.gi) || "";
   if (CATEGORICAL_COLS.has(col)) {
     const i = loadedColIdx ? loadedColIdx[col] : undefined;
     return i === undefined ? "" : String(r.fields[i]).trim();
@@ -3031,10 +3458,36 @@ function activeFilters() {
   return filters.filter((f) => f.col && String(f.value).trim() !== "");
 }
 
+/* Rules grouped by `g`, in the order each group first appears. A rule written
+   before groups existed has no `g`, so it gets one of its own -- which is
+   exactly the old behavior, where every rule was ANDed. */
+function filterGroups(rules) {
+  const groups = new Map();
+  let solo = 0;
+  for (const f of rules) {
+    const g = f.g === undefined || f.g === null ? `solo${solo++}` : f.g;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(f);
+  }
+  return Array.from(groups.values());
+}
+
+/* join = "and": every group must hold, and a group holds if ANY of its rules
+   does -- (a OR b) AND c. join = "or": any group may hold, and a group holds
+   only if ALL of its rules do -- (a AND b) OR c. One switch covers both
+   one-level nestings, and with one rule per group "and" is the old behavior. */
+function matchFilterGroups(groups, join, test) {
+  return join === "or"
+    ? groups.some((g) => g.every(test))
+    : groups.every((g) => g.some(test));
+}
+
 function filteredRows() {
   const active = activeFilters();
   if (!active.length) return loadedRows;
-  return loadedRows.filter((r) => active.every((f) => testFilter(r, f)));
+  const groups = filterGroups(active);
+  return loadedRows.filter((r) =>
+    matchFilterGroups(groups, filterJoin, (f) => testFilter(r, f)));
 }
 
 /* `count` is passed by render(), which has just done the filtering work, so
@@ -3060,6 +3513,8 @@ function updateFilterNote(count) {
 const HUMAN_FILTERS = {
   list: "filterList", clear: "clearFilters",
   get: () => filters,
+  join: () => filterJoin,
+  setJoin: (j) => { filterJoin = j; },
   cols: () => filterCols(),
   isCat: (c) => CATEGORICAL_COLS.has(c),
   ops: (c) => opsFor(c),
@@ -3077,29 +3532,56 @@ function renderFilters(ctx = HUMAN_FILTERS) {
   const applyFilters = ctx.changed;
   const updateFilterNote = ctx.note;
 
+  const join = ctx.join ? ctx.join() : "and";
+  const inner = join === "or" ? "and" : "or";
+
+  const ruleHtml = (f, i) => {
+    const cat = ctx.isCat(f.col);
+    const opts = cols.map((c) =>
+      `<option value="${escapeHtml(c)}"${c === f.col ? " selected" : ""}>` +
+      `${escapeHtml(filterColLabel(c))}</option>`).join("");
+    const ops = opsFor(f.col).map(([v, l]) =>
+      `<option value="${v}"${v === f.op ? " selected" : ""}>${escapeHtml(l)}</option>`).join("");
+    const dl = cat
+      ? `<datalist id="${ctx.list}-vals-${i}">${catOptionsFor(f.col)
+          .map((v) => `<option value="${escapeHtml(v)}"></option>`).join("")}</datalist>`
+      : "";
+    return `<div class="filterrow" data-i="${i}">
+      <select class="fcol" aria-label="Column to filter on">${opts}</select>
+      <select class="fop" aria-label="Comparison">${ops}</select>
+      <input class="fval" type="${cat ? "text" : "number"}" step="any"
+             value="${escapeHtml(f.value)}" placeholder="${cat ? "value" : "threshold"}"
+             aria-label="Value"${cat ? ` list="${ctx.list}-vals-${i}"` : ""}>${dl}
+      <button class="rowdel" type="button" data-del="${i}"
+              title="Remove this filter" aria-label="Remove this filter">\u2715</button>
+    </div>`;
+  };
+
   if (!filters.length) {
     list.innerHTML =
       '<p class="filterempty">No filters \u2014 every loaded row is shown.</p>';
   } else {
-    list.innerHTML = filters.map((f, i) => {
-      const cat = ctx.isCat(f.col);
-      const opts = cols.map((c) =>
-        `<option value="${escapeHtml(c)}"${c === f.col ? " selected" : ""}>` +
-        `${escapeHtml(filterColLabel(c))}</option>`).join("");
-      const ops = opsFor(f.col).map(([v, l]) =>
-        `<option value="${v}"${v === f.op ? " selected" : ""}>${escapeHtml(l)}</option>`).join("");
-      const dl = cat
-        ? `<datalist id="${ctx.list}-vals-${i}">${catOptionsFor(f.col)
-            .map((v) => `<option value="${escapeHtml(v)}"></option>`).join("")}</datalist>`
+    /* Every rule needs a group id before it can be drawn in one; a rule from
+       an old link or an old code path gets a group of its own. */
+    for (const f of filters) {
+      if (f.g === undefined || f.g === null) f.g = newFilterGroup();
+    }
+    const groups = filterGroups(filters);
+    const joinWord = join.toUpperCase(), innerWord = inner.toUpperCase();
+    list.innerHTML = groups.map((g, gi) => {
+      const rows = g.map((f, k) => {
+        const i = filters.indexOf(f);
+        return (k ? `<span class="filterjoin">${innerWord}</span>` : "") + ruleHtml(f, i);
+      }).join("");
+      const between = gi
+        ? `<div class="filterbetween"><button class="joinbtn" type="button"
+             title="Switch how the groups combine: AND needs every group, OR needs any one"
+             aria-label="Groups combine with ${joinWord}. Switch to ${innerWord}">${joinWord}</button></div>`
         : "";
-      return `<div class="filterrow" data-i="${i}">
-        <select class="fcol" aria-label="Column to filter on">${opts}</select>
-        <select class="fop" aria-label="Comparison">${ops}</select>
-        <input class="fval" type="${cat ? "text" : "number"}" step="any"
-               value="${escapeHtml(f.value)}" placeholder="${cat ? "value" : "threshold"}"
-               aria-label="Value"${cat ? ` list="${ctx.list}-vals-${i}"` : ""}>${dl}
-        <button class="rowdel" type="button" data-del="${i}"
-                title="Remove this filter" aria-label="Remove this filter">\u2715</button>
+      return between + `<div class="filtergroup${g.length > 1 ? " multi" : ""}"
+          role="group" aria-label="Filter group ${gi + 1}">${rows}
+        <button class="linkbtn addor" type="button" data-addto="${escapeHtml(String(g[0].g))}"
+          title="Add a rule to this group, combined with ${innerWord}">+ ${inner} condition</button>
       </div>`;
     }).join("");
   }
@@ -3126,6 +3608,26 @@ function renderFilters(ctx = HUMAN_FILTERS) {
   list.querySelectorAll("[data-del]").forEach((b) => {
     b.addEventListener("click", () => {
       filters.splice(Number(b.dataset.del), 1);
+      renderFilters(ctx); applyFilters();
+    });
+  });
+  list.querySelectorAll("[data-addto]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const g = filters.find((f) => String(f.g) === b.dataset.addto);
+      if (!g) return;
+      const col = g.col;
+      // Insert after the group's last rule, so the group stays contiguous.
+      let at = -1;
+      filters.forEach((f, k) => { if (f.g === g.g) at = k; });
+      filters.splice(at + 1, 0, { col, op: opsFor(col)[0][0], value: "", g: g.g });
+      renderFilters(ctx); applyFilters();
+      const boxes = list.querySelectorAll(`.filterrow[data-i="${at + 1}"] .fval`);
+      if (boxes[0]) boxes[0].focus();
+    });
+  });
+  list.querySelectorAll(".joinbtn").forEach((b) => {
+    b.addEventListener("click", () => {
+      if (ctx.setJoin) ctx.setJoin(join === "or" ? "and" : "or");
       renderFilters(ctx); applyFilters();
     });
   });
@@ -3325,7 +3827,7 @@ async function loadTables() {
     await Promise.all(
       Array.from(new Set(rows.map((r) => r.tissue)))
         .flatMap((t) => [getQcClasses(t, kind), getR2Values(t, kind),
-                         getTailValues(t)]));
+                         getTailValues(t), getMatchedValues(t)]));
   } finally {
     loading = false;
     $("cancelLoad").hidden = true;
@@ -3396,6 +3898,15 @@ function sortRows(rows, col, dir, colIdx) {
                        (SYM[a.gi] || "").localeCompare(SYM[b.gi] || ""));
     return out;
   }
+  if (col === QC_COL || col === CHR_COL) {
+    // qc sorts pass first, then by gate order; chr numerically, then by start.
+    const key = col === QC_COL
+      ? (r) => { const i = QC_ORDER.indexOf(qcOf(r)); return i < 0 ? 99 : i; }
+      : (r) => chrRank(geneChrOf(r.gi)) * 1e10 + (geneStartOf(r.gi) || 0);
+    out.sort((a, b) => (key(a) - key(b)) * dir ||
+                       (SYM[a.gi] || "").localeCompare(SYM[b.gi] || ""));
+    return out;
+  }
   if (col === GENE_TYPE_COL || col === GENE_GROUP_COL) {
     // Groups sort in GENE_GROUP_ORDER (protein-coding first); raw types
     // alphabetically. Rows with no annotation sink.
@@ -3439,6 +3950,9 @@ function render() {
   updateLoadNote();
   showStaleBanner();
 
+  $("curveHelp").hidden = true;
+  $("heatArea").hidden = true;
+  $("heatToggle").disabled = $("downloadMatrix").disabled = !loadedRows.length;
   if (!loadedRows.length) {
     $("download").disabled = true;
     $("addAll").disabled = true;
@@ -3478,19 +3992,34 @@ function render() {
     updateFilterNote(0);
     area.innerHTML = `<div class="note"><h2>No rows match the filters</h2>
       <p><strong>${loadedRows.length.toLocaleString()}</strong>
-      row${loadedRows.length === 1 ? "" : "s"} loaded, none of which clear all
+      row${loadedRows.length === 1 ? "" : "s"} loaded, none of which match the
       ${nF} filter${nF === 1 ? "" : "s"}. Loosen a threshold, or clear them.</p>
       <button class="btn" type="button" id="noMatchClear">Clear filters</button></div>`;
     const c = $("noMatchClear");
     if (c) {
       c.addEventListener("click", () => {
-        filters = []; renderFilters(); applyFilters();
+        filters = []; filterJoin = "and"; renderFilters(); applyFilters();
       });
     }
     setStatus(`<strong>0</strong> of <strong>` +
               `${loadedRows.length.toLocaleString()}</strong> rows match the filters`);
     return;
   }
+
+  /* Heat map view: the table steps aside and the map reads the same rows. */
+  if (heatOpen) {
+    area.innerHTML = "";
+    $("legend").hidden = true;
+    $("download").disabled = false;
+    $("addAll").disabled = false;
+    renderHeat();
+    setStatus(`<strong>${rows.length.toLocaleString()}</strong> row${rows.length === 1 ? "" : "s"}` +
+              ` in the heat map` + (activeFilters().length
+                ? ` · <span class="muted">filtered from ${loadedRows.length.toLocaleString()}</span>` : ""));
+    updateFilterNote(rows.length);
+    return;
+  }
+  $("curveHelp").hidden = false;
 
   const shown = rows.slice(0, RENDER_LIMIT);
   const allPicked = rows.every((r) => workingSet.has(rowKey(r)));
@@ -3505,8 +4034,7 @@ function render() {
        ${allPicked ? "checked" : ""} aria-label="Add every loaded row to the working set"></th>` +
     sortableHead("__gene", "Gene", "col-gene tl") +
     sortableHead("__tissue", "Tissue", "tl") +
-    '<th class="tl nosort">Fitted curve<span class="sub">log2 units, own range</span></th>' +
-    '<th class="tl nosort">Curve coverage<span class="sub">σ from peak, fixed axis</span></th>' +
+    CURVE_HEADS +
     cols.map((c) => sortableHead(c, SHORT_LABEL[c] || c)).join("");
 
   const body = shown.map((r) => {
@@ -3532,6 +4060,22 @@ function render() {
         return v === null
           ? '<td><span class="nil" title="No R² for this gene">—</span></td>'
           : `<td>${v.toFixed(3)}</td>`;
+      }
+      if (c === QC_COL) return qcCellHtml(qcOf(r));
+      if (c === CHR_COL) {
+        const v = geneChrOf(gi);
+        return v ? `<td class="tl">${escapeHtml(v)}</td>`
+                 : '<td class="tl"><span class="nil" title="No GENCODE position">—</span></td>';
+      }
+      if (c === START_COL) {
+        const v = geneStartOf(gi);
+        return v === null ? '<td><span class="nil" title="No GENCODE position">—</span></td>'
+                          : `<td>${v.toLocaleString()}</td>`;
+      }
+      if (PCT_COLS.includes(c)) {
+        const v = matchedOf(r, c);
+        const why = !matchedCache.get(r.tissue) ? "Not computed for this tissue" : "No fitted row";
+        return v === null ? `<td><span class="nil" title="${why}">—</span></td>` : `<td>${v}</td>`;
       }
       if (c === IDK_FLR_IDX_COL) {
         const v = fmt(idkFlrIdxText(r), "flr_idx");
@@ -3649,6 +4193,333 @@ function render() {
 }
 
 /* =====================================================================
+   Gene x tissue matrix and heat map
+
+   Both read the rows the table shows (filteredRows(), so filters apply) and
+   pivot them: one row per gene, one column per loaded tissue, one value per
+   cell from the metric picked in the matrix bar. A gene x tissue pair that is
+   not in the rows (not loaded, filtered out, or no table row) is a blank cell,
+   never a zero.
+   ===================================================================== */
+const MATRIX_METRICS = [
+  ["clg_idx", "clg_idx"], [IDK_FLR_IDX_COL, "flr_idx"],
+  [CLG_PCT_COL, "clg_pct (expression-matched)"], [FLR_PCT_COL, "flr_pct (expression-matched)"],
+  ["clg_z", "clg_z"], ["mean", "mean"], ["std", "std"], [R2_COL, "R²"], ["n_obs", "n"]
+];
+/* Fixed color domains where the scale has natural ends; the others stretch
+   from the 2nd to the 98th percentile so one degenerate fit (clg_z reaches 1e5)
+   cannot flatten the rest of the map. */
+const MATRIX_DOMAIN = {
+  clg_idx: [0, 1], [IDK_FLR_IDX_COL]: [0, 1], [CLG_PCT_COL]: [0, 99],
+  [FLR_PCT_COL]: [0, 99], [R2_COL]: [0, 1]
+};
+let heatOpen = false;
+let heat = null;                   // view state, rebuilt when the data changes
+
+function matrixCellValue(r, col) {
+  if (JOINED_COLS.includes(col)) return joinedValueOf(r, col);
+  const v = numOf(r.fields, loadedColIdx, col);
+  return Number.isFinite(v) ? v : null;
+}
+
+/* The CSV keeps the tables' own text where there is one, so a value is never
+   re-rounded on its way out; computed columns print as the page shows them. */
+function matrixCellText(r, col) {
+  if (col === IDK_FLR_IDX_COL) return idkFlrIdxText(r);
+  if (col === R2_COL) return csvR2(rSquaredOf(r));
+  if (JOINED_COLS.includes(col)) { const v = joinedValueOf(r, col); return v === null ? "" : String(v); }
+  const i = loadedColIdx ? loadedColIdx[col] : undefined;
+  return i === undefined ? "" : String(r.fields[i] ?? "").trim();
+}
+
+function buildMatrix(col, order) {
+  const rows = sortRows(filteredRows(), sortCol, sortDir, loadedColIdx);
+  const present = new Set(rows.map((r) => r.tissue));
+  const tissues = manifest.tissues.filter((t) => present.has(t));
+  const tIdx = new Map(tissues.map((t, j) => [t, j]));
+  const byGene = new Map();
+  for (const r of rows) {
+    if (!byGene.has(r.gi)) byGene.set(r.gi, { vals: new Array(tissues.length).fill(null),
+                                              rows: new Array(tissues.length).fill(null) });
+    const g = byGene.get(r.gi), j = tIdx.get(r.tissue);
+    g.vals[j] = matrixCellValue(r, col);
+    g.rows[j] = r;
+  }
+  let genes = Array.from(byGene.keys());
+  const rowMean = (gi) => {
+    const v = byGene.get(gi).vals.filter((x) => x !== null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : -Infinity;
+  };
+  if (order === "rowmean") {
+    const m = new Map(genes.map((gi) => [gi, rowMean(gi)]));
+    genes.sort((a, b) => m.get(b) - m.get(a) || (SYM[a] || "").localeCompare(SYM[b] || ""));
+  } else if (order === "name") {
+    genes.sort((a, b) => (SYM[a] || GID[a]).localeCompare(SYM[b] || GID[b]));
+  } else if (order === "position") {
+    const k = (gi) => chrRank(geneChrOf(gi)) * 1e10 + (geneStartOf(gi) || 0);
+    genes.sort((a, b) => k(a) - k(b));
+  }
+  // "selection": first appearance in the table's current sort, already the Map order.
+  return { col, genes, tissues, byGene };
+}
+
+function matrixLabel(col) {
+  const m = MATRIX_METRICS.find(([c]) => c === col);
+  return m ? m[1].replace(/ \(.*\)$/, "") : exportName(col);
+}
+
+function downloadMatrix() {
+  const col = $("matrixMetric").value;
+  const mx = buildMatrix(col, $("matrixOrder").value);
+  if (!mx.genes.length) return;
+  const lines = [["gene", "genename"].concat(mx.tissues).map(csvCell).join(",")];
+  for (const gi of mx.genes) {
+    const g = mx.byGene.get(gi);
+    lines.push([GID[gi], SYM[gi] || ""]
+      .concat(g.rows.map((r) => (r ? matrixCellText(r, col) : "")))
+      .map(csvCell).join(","));
+  }
+  saveCsv(lines, `matrix_${exportName(col)}_${mx.genes.length}genes_x_${mx.tissues.length}tissues.csv`);
+}
+
+/* ---- color: one hue (the page's teal accent), light to dark; dark mode runs
+   the other way so high values stay the loud end against a dark surface. ---- */
+function hexToRgb(h) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim());
+  if (!m) return [128, 128, 128];
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function isDarkTheme() {
+  const [r, g, b] = hexToRgb(getComputedStyle(document.documentElement)
+    .getPropertyValue("--surface"));
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 128;
+}
+function heatRamp() {
+  return isDarkTheme()
+    ? ["#22414d", "#285c70", "#2f7f99", "#4fb3d0", "#a6e2f2"]
+    : ["#e3f0f4", "#a9d0dc", "#5ea6bd", "#1f7590", "#0b3b4b"];
+}
+function rampColor(stops, t) {
+  t = Math.max(0, Math.min(1, t));
+  const x = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), f = x - i;
+  const a = hexToRgb(stops[i]), b = hexToRgb(stops[i + 1]);
+  // Interpolate in linear light, not sRGB, so mid-tones do not go muddy.
+  const lin = (c) => Math.pow(c / 255, 2.2), enc = (c) => Math.round(255 * Math.pow(c, 1 / 2.2));
+  return `rgb(${[0, 1, 2].map((k) => enc(lin(a[k]) + (lin(b[k]) - lin(a[k])) * f)).join(",")})`;
+}
+function matrixDomain(mx) {
+  if (MATRIX_DOMAIN[mx.col]) return MATRIX_DOMAIN[mx.col];
+  const v = [];
+  for (const g of mx.byGene.values()) for (const x of g.vals) if (x !== null) v.push(x);
+  if (!v.length) return [0, 1];
+  v.sort((a, b) => a - b);
+  const q = (p) => v[Math.min(v.length - 1, Math.max(0, Math.round(p * (v.length - 1))))];
+  const lo = q(0.02), hi = q(0.98);
+  return hi > lo ? [lo, hi] : [lo, lo + 1];
+}
+
+function renderHeat() {
+  const area = $("heatArea");
+  if (!heatOpen || !loadedRows.length) { area.hidden = true; return; }
+  area.hidden = false;
+  const col = $("matrixMetric").value;
+  const mx = buildMatrix(col, $("matrixOrder").value);
+  if (!mx.genes.length) {
+    area.innerHTML = '<div class="note"><h2>Nothing to map</h2><p>No rows match the filters.</p></div>';
+    return;
+  }
+  const dom = matrixDomain(mx);
+  const stops = heatRamp();
+  const fmtV = (v) => v === null ? "no value"
+    : (Number.isInteger(v) ? String(v) : Math.abs(v) >= 100 ? v.toFixed(1) : v.toPrecision(3));
+  area.innerHTML = `
+    <div class="heattools">
+      <span class="zoom" role="group" aria-label="Zoom">
+        <button class="btn" type="button" data-zoom="out" aria-label="Zoom out">−</button>
+        <button class="btn" type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <button class="btn" type="button" data-zoom="fit">Fit</button>
+      </span>
+      <span class="heatscale" aria-label="Color scale">
+        ${escapeHtml(matrixLabel(col))}
+        <span>${escapeHtml(fmtV(dom[0]))}</span>
+        <span class="bar" style="background:linear-gradient(90deg,${stops.join(",")})"></span>
+        <span>${escapeHtml(fmtV(dom[1]))}${MATRIX_DOMAIN[col] ? "" : " (2nd–98th pct)"}</span>
+        <span class="nil"></span><span>no value</span>
+      </span>
+      <span><strong>${mx.genes.length.toLocaleString()}</strong> genes ×
+        <strong>${mx.tissues.length}</strong> tissues</span>
+    </div>
+    <div class="heatwrap"><canvas role="img"
+      aria-label="Heat map of ${escapeHtml(matrixLabel(col))}, ${mx.genes.length} genes by ${mx.tissues.length} tissues"></canvas>
+      <div class="heattip" hidden></div></div>
+    <p class="heatnote">Scroll over the map to zoom, drag to move, and click a cell to open
+      that gene. Genes are rows and tissues are columns, in the same filters as the
+      table. A hatched cell has no value for that gene in that tissue.</p>`;
+
+  const wrap = area.querySelector(".heatwrap"), cv = area.querySelector("canvas"),
+        tip = area.querySelector(".heattip");
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue("--ink").trim(), muted = css.getPropertyValue("--muted").trim(),
+        surface = css.getPropertyValue("--surface").trim(), rule = css.getPropertyValue("--rule").trim();
+  const nG = mx.genes.length, nT = mx.tissues.length;
+  const narrow = wrap.clientWidth < 600;
+  const W = wrap.clientWidth, H = Math.round(Math.min(window.innerHeight * 0.72, 760, Math.max(260, 140 + nG * 22)));
+  const LW = narrow ? 76 : 130, LH = narrow ? 92 : 132;   // label gutters
+  const PW = W - LW - 8, PH = H - LH - 8;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px";
+  const ctx = cv.getContext("2d");
+
+  // Fit: the whole matrix in view, cells capped so a 5-gene map is not giant.
+  const fitW = Math.min(PW / nT, 46), fitH = Math.min(PH / nG, 24);
+  const st = heat && heat.key === `${col}|${nG}|${nT}` ? heat
+    : { key: `${col}|${nG}|${nT}`, k: 1, ox: 0, oy: 0 };
+  heat = st;
+  const cw = () => fitW * st.k, ch = () => fitH * st.k;
+  const clamp = () => {
+    st.ox = Math.max(0, Math.min(st.ox, Math.max(0, nT * cw() - PW)));
+    st.oy = Math.max(0, Math.min(st.oy, Math.max(0, nG * ch() - PH)));
+  };
+  const colorOf = (v) => rampColor(stops, (v - dom[0]) / (dom[1] - dom[0]));
+
+  function draw() {
+    clamp();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const w = cw(), h = ch();
+    const j0 = Math.max(0, Math.floor(st.ox / w)), j1 = Math.min(nT - 1, Math.ceil((st.ox + PW) / w));
+    const i0 = Math.max(0, Math.floor(st.oy / h)), i1 = Math.min(nG - 1, Math.ceil((st.oy + PH) / h));
+    const gap = w >= 6 && h >= 6 ? 1 : 0;         // a surface gap between cells once they are big enough
+    ctx.save();
+    ctx.beginPath(); ctx.rect(LW, LH, PW, PH); ctx.clip();
+    for (let i = i0; i <= i1; i++) {
+      const g = mx.byGene.get(mx.genes[i]);
+      const y = LH + i * h - st.oy;
+      for (let j = j0; j <= j1; j++) {
+        const x = LW + j * w - st.ox, v = g.vals[j];
+        if (v === null) {
+          ctx.fillStyle = surface; ctx.fillRect(x, y, w - gap, Math.max(h - gap, 0.6));
+          if (w >= 5 && h >= 5) {
+            ctx.save(); ctx.globalAlpha = 0.55;
+            ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.beginPath();
+            ctx.moveTo(x + 1, y + h - gap - 1); ctx.lineTo(x + w - gap - 1, y + 1); ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          ctx.fillStyle = colorOf(v);
+          ctx.fillRect(x, y, w - gap, Math.max(h - gap, 0.6));
+        }
+      }
+    }
+    ctx.restore();
+    // Labels, only when there is room to read them.
+    ctx.fillStyle = surface; ctx.fillRect(0, 0, LW, H); ctx.fillRect(0, 0, W, LH);
+    ctx.font = `${narrow ? 10 : 11}px "IBM Plex Mono", ui-monospace, monospace`;
+    if (h >= 8) {
+      ctx.save(); ctx.beginPath(); ctx.rect(0, LH, LW, PH); ctx.clip();
+      ctx.fillStyle = ink; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.font = `${Math.min(narrow ? 10 : 11, Math.floor(h) + 1)}px "IBM Plex Mono", ui-monospace, monospace`;
+      for (let i = i0; i <= i1; i++) {
+        const gi = mx.genes[i];
+        ctx.fillText((SYM[gi] || GID[gi]).slice(0, narrow ? 9 : 16), LW - 6, LH + i * h - st.oy + h / 2);
+      }
+      ctx.restore();
+    } else {
+      ctx.fillStyle = muted; ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.fillText(`${nG.toLocaleString()} genes`, LW - 6, LH + 2);
+      ctx.fillText("zoom in", LW - 6, LH + 16);
+      ctx.fillText("for names", LW - 6, LH + 30);
+    }
+    ctx.font = `${narrow ? 10 : 11}px "IBM Plex Mono", ui-monospace, monospace`;
+    if (w < 9) {
+      ctx.fillStyle = muted; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(`${nT} tissues · zoom in for names`, LW, LH - 6);
+    } else {
+      ctx.save(); ctx.beginPath(); ctx.rect(LW, 0, PW, LH); ctx.clip();
+      ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      for (let j = j0; j <= j1; j++) {
+        ctx.save();
+        ctx.translate(LW + j * w - st.ox + w / 2, LH - 6);
+        ctx.rotate(-Math.PI / 3);
+        ctx.fillText(tissueLabel(mx.tissues[j]).slice(0, narrow ? 14 : 22), 0, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.strokeStyle = rule; ctx.lineWidth = 1;
+    ctx.strokeRect(LW + 0.5, LH + 0.5, Math.min(PW, nT * w) - 1, Math.min(PH, nG * h) - 1);
+  }
+
+  const cellAt = (px, py) => {
+    if (px < LW || py < LH || px > LW + PW || py > LH + PH) return null;
+    const j = Math.floor((px - LW + st.ox) / cw()), i = Math.floor((py - LH + st.oy) / ch());
+    return i >= 0 && i < nG && j >= 0 && j < nT ? { i, j } : null;
+  };
+  const zoomAt = (factor, px, py) => {
+    const k2 = Math.max(1, Math.min(st.k * factor, Math.max(60, nG / 4)));
+    const f = k2 / st.k;
+    st.ox = (st.ox + (px - LW)) * f - (px - LW);
+    st.oy = (st.oy + (py - LH)) * f - (py - LH);
+    st.k = k2; draw();
+  };
+  area.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => {
+    const z = b.dataset.zoom;
+    if (z === "fit") { st.k = 1; st.ox = st.oy = 0; draw(); }
+    else zoomAt(z === "in" ? 2 : 0.5, LW + PW / 2, LH + PH / 2);
+  }));
+  cv.addEventListener("wheel", (e) => {
+    const r = cv.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    if (!cellAt(px, py)) return;
+    e.preventDefault();
+    zoomAt(e.deltaY < 0 ? 1.25 : 0.8, px, py);
+  }, { passive: false });
+  let drag = null, moved = false;
+  cv.addEventListener("pointerdown", (e) => {
+    drag = { x: e.clientX, y: e.clientY, ox: st.ox, oy: st.oy }; moved = false;
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener("pointermove", (e) => {
+    const r = cv.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; cv.classList.add("dragging"); }
+      if (moved) { st.ox = drag.ox - dx; st.oy = drag.oy - dy; draw(); tip.hidden = true; return; }
+    }
+    const c = cellAt(px, py);
+    if (!c) { tip.hidden = true; return; }
+    const gi = mx.genes[c.i], v = mx.byGene.get(gi).vals[c.j];
+    tip.textContent = `${SYM[gi] || GID[gi]} · ${tissueLabel(mx.tissues[c.j])} · ` +
+                      `${matrixLabel(col)} ${fmtV(v)}`;
+    tip.hidden = false;
+    const tx = Math.min(px + 14, W - tip.offsetWidth - 4);
+    tip.style.left = Math.max(4, tx) + "px";
+    tip.style.top = (py + 16 + tip.offsetHeight > H ? py - tip.offsetHeight - 8 : py + 16) + "px";
+  });
+  const end = (e) => {
+    if (drag && !moved) {
+      const r = cv.getBoundingClientRect();
+      const c = cellAt(e.clientX - r.left, e.clientY - r.top);
+      if (c && mx.byGene.get(mx.genes[c.i]).rows[c.j]) openDetail(mx.genes[c.i], mx.tissues[c.j]);
+    }
+    drag = null; cv.classList.remove("dragging");
+  };
+  cv.addEventListener("pointerup", end);
+  cv.addEventListener("pointercancel", () => { drag = null; cv.classList.remove("dragging"); });
+  cv.addEventListener("pointerleave", () => { tip.hidden = true; });
+  draw();
+}
+
+function setHeatOpen(open) {
+  heatOpen = open;
+  $("heatToggle").textContent = open ? "Table" : "Heat map";
+  $("heatToggle").setAttribute("aria-pressed", String(open));
+  render();
+}
+
+/* =====================================================================
    Gene chips
    ===================================================================== */
 function renderChips() {
@@ -3675,7 +4546,7 @@ function renderChips() {
      placeholder has to say so rather than only inviting a symbol. */
   input.placeholder = selected.length
     ? "Add another…"
-    : "Leave empty for every gene — or ALDH2, APP, ENSG00000111275…";
+    : "Leave empty for every gene — or ALDH2, APP, ENSG00000111275, chr21:30,000,000-40,000,000…";
 }
 
 function addGene(gi) {
@@ -3880,7 +4751,8 @@ function wsAdd(r) {
     t: r.tissue, k: r.kind, g: NOVER[r.gi],
     gid: GID[r.gi], sym: SYM[r.gi] || "", v, r2: rSquaredOf(r),
     tr: tailOf(r, NEW_CLG_IDX_COL), tl: tailOf(r, NEW_FLR_IDX_COL),
-    ti: idkFlrIdxText(r)
+    ti: idkFlrIdxText(r),
+    mc: matchedOf(r, CLG_PCT_COL), mf: matchedOf(r, FLR_PCT_COL)
   });
 }
 
@@ -3951,6 +4823,9 @@ function wsValue(e, c) {
                       : Number.isFinite(Number(x)) ? Number(x) : null);
   if (c === IDK_FLR_IDX_COL) return num(e.ti);
   if (c === R2_COL) return num(e.r2);
+  if (c === CLG_PCT_COL) return num(e.mc);
+  if (c === FLR_PCT_COL) return num(e.mf);
+  if (c === QC_COL) { const i = QC_ORDER.indexOf(wsQc(e)); return i < 0 ? 99 : i; }
   if (c === N_EXCL_COL) {
     const d = manifest.donors ? Number(manifest.donors[e.t]) : NaN;
     const n = Number(e.v.n_obs);
@@ -3958,6 +4833,8 @@ function wsValue(e, c) {
   }
   return num(e.v[c]);
 }
+
+function wsQc(e) { return qcVerdict((c) => e.v[c], e.t); }
 
 function wsRows() {
   const q = $("wsFilter").value.trim().toUpperCase();
@@ -4010,7 +4887,7 @@ function renderWorkingSet() {
   const shownAll = all.filter((c) => !HIDDEN_COLS.has(c));
   const compact = COMPACT_COLS
     .filter((c) => c === IDK_FLR_IDX_COL || (c === N_EXCL_COL ? !!manifest.donors : all.includes(c)))
-    .concat(R2_COL);
+    .concat(R2_COL, PCT_COLS, QC_COL);
   const cols = wsShowAllCols
     ? compact.concat(shownAll.filter((c) => !compact.includes(c)))
     : compact;
@@ -4039,6 +4916,11 @@ function renderWorkingSet() {
           ? '<td><span class="nil">—</span></td>' : `<td>${Number(e.r2).toFixed(3)}</td>`;
       }
       if (c === N_EXCL_COL) {
+        const n = wsValue(e, c);
+        return n === null ? '<td><span class="nil">—</span></td>' : `<td>${n}</td>`;
+      }
+      if (c === QC_COL) return qcCellHtml(wsQc(e));
+      if (PCT_COLS.includes(c)) {
         const n = wsValue(e, c);
         return n === null ? '<td><span class="nil">—</span></td>' : `<td>${n}</td>`;
       }
@@ -4275,6 +5157,9 @@ function csvCell(v) {
 function csvR2(v) { return v === null || v === undefined ? "" : Number(v).toFixed(3); }
 function csvTail(v) { return v === null || v === undefined ? "" : Number(v).toFixed(5); }
 
+/* Appended after n_excluded, so every column to their left keeps its place. */
+const EXTRA_CSV_COLS = ["qc", "clg_pct", "flr_pct", "chr", "start"];
+
 function saveCsv(lines, filename) {
   const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -4295,7 +5180,8 @@ function downloadCsv() {
   const cols = statCols();
   const lines = [["tissue", "table", "gene", "genename"]
     .concat(cols.map(exportName), "r_squared", "clg_missing", "flr_missing",
-            exportName(IDK_FLR_IDX_COL), "gene_type", "n_excluded").join(",")];
+            exportName(IDK_FLR_IDX_COL), "gene_type", "n_excluded",
+            ...EXTRA_CSV_COLS).join(",")];
   for (const r of sortRows(out, sortCol, sortDir, loadedColIdx)) {
     lines.push([r.tissue, r.kind, GID[r.gi], SYM[r.gi]]
       .concat(cols.map((c) => {
@@ -4304,7 +5190,9 @@ function downloadCsv() {
       }), csvR2(rSquaredOf(r)), csvTail(tailOf(r, NEW_CLG_IDX_COL)),
           csvTail(tailOf(r, NEW_FLR_IDX_COL)),
           idkFlrIdxText(r), geneTypeOf(r.gi) || "",
-          nExcludedOf(r) ?? "").map(csvCell).join(","));
+          nExcludedOf(r) ?? "", qcOf(r), matchedOf(r, CLG_PCT_COL) ?? "",
+          matchedOf(r, FLR_PCT_COL) ?? "", geneChrOf(r.gi) ?? "",
+          geneStartOf(r.gi) ?? "").map(csvCell).join(","));
   }
   const nT = new Set(out.map((r) => r.tissue)).size;
   saveCsv(lines, `fourparam_${nT}tissues_${currentKind}_${out.length}rows.csv`);
@@ -4315,14 +5203,17 @@ function exportWorkingSet() {
   const cols = statCols();
   const lines = [["tissue", "table", "gene", "genename"]
     .concat(cols.map(exportName), "r_squared", "clg_missing", "flr_missing",
-            exportName(IDK_FLR_IDX_COL), "gene_type", "n_excluded").join(",")];
+            exportName(IDK_FLR_IDX_COL), "gene_type", "n_excluded",
+            ...EXTRA_CSV_COLS).join(",")];
   // Export what is on screen, so a filter narrows the spreadsheet too.
   for (const { e } of wsRows()) {
     lines.push([e.t, e.k, e.gid, e.sym]
       .concat(cols.map((c) => e.v[c]), csvR2(e.r2), csvTail(e.tr),
               csvTail(e.tl), e.ti ?? "",
               geneTypeOf(geneIndexByNover.get(e.g)) || "",
-              wsValue(e, N_EXCL_COL) ?? "").map(csvCell).join(","));
+              wsValue(e, N_EXCL_COL) ?? "", wsQc(e), e.mc ?? "", e.mf ?? "",
+              geneChrOf(geneIndexByNover.get(e.g)) ?? "",
+              geneStartOf(geneIndexByNover.get(e.g)) ?? "").map(csvCell).join(","));
   }
   saveCsv(lines, `working_set_${lines.length - 1}rows_${stamp()}.csv`);
 }
@@ -5797,6 +6688,7 @@ function wormBaseRows() {
    table's own columns. Applied after the subset and the text box.
    --------------------------------------------------------------------- */
 let wormFilters = [];
+let wormFilterJoin = "and";
 
 function wormFilterCols() {
   const header = wormTable ? wormTable.header
@@ -5808,6 +6700,8 @@ function wormFilterCols() {
 const WORM_FILTERS = {
   list: "wormFilterList", clear: "wormClearFilters",
   get: () => wormFilters,
+  join: () => wormFilterJoin,
+  setJoin: (j) => { wormFilterJoin = j; },
   cols: () => wormFilterCols(),
   isCat: (c) => c === "fit_success",
   ops: (c) => (c === "fit_success" ? CAT_OPS : NUM_OPS),
@@ -5820,7 +6714,8 @@ function wormFiltered(rows) {
   const active = wormFilters.filter((f) => f.col && String(f.value).trim() !== "");
   if (!active.length || !wormTable) return rows;
   const ci = wormTable.colIdx;
-  return rows.filter((row) => active.every((f) => {
+  const groups = filterGroups(active);
+  return rows.filter((row) => matchFilterGroups(groups, wormFilterJoin, (f) => {
     const i = ci[f.col];
     const raw = i === undefined ? "" : String(row[i] ?? "").trim();
     const cat = WORM_FILTERS.isCat(f.col);
@@ -5936,6 +6831,7 @@ function renderWorm() {
           <p>No gene${inSel} passes every column filter. Loosen or clear
           them above.</p></div>`;
     $("wormLegend").hidden = true;
+    $("wormCurveHelp").hidden = true;
     $("wormDownload").disabled = true;
     setWormStatus(`<strong>0</strong> of ${wormBaseRows().length.toLocaleString()} genes`);
     return;
@@ -5949,8 +6845,7 @@ function renderWorm() {
 
   const head =
     sortableHead("__gene", "Gene", "col-gene tl") +
-    '<th class="tl nosort">Fitted curve<span class="sub">log2 units, own range</span></th>' +
-    '<th class="tl nosort">Curve coverage<span class="sub">σ from peak, fixed axis</span></th>' +
+    CURVE_HEADS +
     cols.map((c) => sortableHead(c, SHORT_LABEL[c] || c)).join("");
 
   const body = shown.map((f) => {
@@ -5990,8 +6885,9 @@ function renderWorm() {
     : "";
 
   area.innerHTML = capped +
-    `<div class="tablewrap"><table class="t-sel"><thead><tr>${head}</tr></thead>` +
+    `<div class="tablewrap"><table class="t-sel t-nocheck"><thead><tr>${head}</tr></thead>` +
     `<tbody>${body}</tbody></table></div>`;
+  $("wormCurveHelp").hidden = false;
 
   area.querySelectorAll("th[data-col]").forEach((th) => {
     th.addEventListener("click", () => {
@@ -6099,10 +6995,20 @@ function buildHash() {
   if (selected.length) parts.push(`genes=${selected.map((i) => NOVER[i]).join(",")}`);
   /* `~` separates the three parts because the operators themselves contain
      `<`, `>` and `=`, which would make a `col=op=value` form ambiguous. */
+  /* A rule's group rides as a fourth `~` field, renumbered 1, 2, 3... in
+     order, and only when some group holds two or more rules -- so a plain
+     all-AND view writes exactly the link it always wrote. */
   const af = activeFilters();
   if (af.length) {
+    const groups = filterGroups(af);
+    const grouped = groups.some((g) => g.length > 1);
+    const num = new Map(groups.map((g, k) => [g, k + 1]));
+    const gOf = new Map();
+    groups.forEach((g) => g.forEach((f) => gOf.set(f, num.get(g))));
     parts.push(`filters=${af.map((f) =>
-      `${f.col}~${f.op}~${encodeURIComponent(f.value)}`).join(";")}`);
+      `${f.col}~${f.op}~${encodeURIComponent(f.value)}` +
+      (grouped ? `~${gOf.get(f)}` : "")).join(";")}`);
+    if (filterJoin === "or") parts.push("fjoin=or");
   }
   // The open gene page rides along, so a gene page is linkable and the browser's
   // own Back unwinds it.
@@ -6117,7 +7023,7 @@ function buildHash() {
 function queryKey(params) {
   return [params.get("tissues") || "", params.get("tissue") || "",
           params.get("table") || "", params.get("genes") || "",
-          params.get("filters") || ""].join("");
+          params.get("filters") || "", params.get("fjoin") || ""].join("");
 }
 
 function syncHash() {
@@ -6152,12 +7058,25 @@ function readHash() {
      should land on exactly the view it describes. */
   const fl = p.get("filters");
   const fcols = new Set(filterCols());
+  /* `col~op~value` (every rule its own group, as links have always been) or
+     `col~op~value~group` from a grouped AND/OR view. Group numbers in the
+     link are local to it, so they are mapped onto fresh ids here. */
+  const gmap = new Map();
   filters = !fl ? [] : fl.split(";")
     .map((rule) => rule.split("~"))
-    .map((a) => (a.length === 3 ? [currentCol(a[0]), a[1], a[2]] : a))
-    .filter((a) => a.length === 3 && fcols.has(a[0]) &&
-                   opsFor(a[0]).some(([v]) => v === a[1]))
-    .map(([col, op, value]) => ({ col, op, value: decodeURIComponent(value) }));
+    .filter((a) => a.length === 3 || a.length === 4)
+    .map((a) => [currentCol(a[0]), a[1], a[2], a[3]])
+    .filter((a) => fcols.has(a[0]) && opsFor(a[0]).some(([v]) => v === a[1]))
+    .map(([col, op, value, g]) => {
+      let gid;
+      if (g === undefined || g === "") gid = newFilterGroup();
+      else {
+        if (!gmap.has(g)) gmap.set(g, newFilterGroup());
+        gid = gmap.get(g);
+      }
+      return { col, op, value: decodeURIComponent(value), g: gid };
+    });
+  filterJoin = p.get("fjoin") === "or" ? "or" : "and";
 }
 
 /* =====================================================================
@@ -6237,6 +7156,8 @@ async function boot() {
   }
   $("statGenes").textContent = GID.length.toLocaleString();
   await loadGeneTypes();
+  // Not awaited: ~1.5 MB that only the region search and chr/start need.
+  loadGenePos().then((ok) => { if (ok && loadedRows.length) render(); });
 
   const hadHash = location.hash.length > 1;
   const bootParams = new URLSearchParams(location.hash.replace(/^#/, ""));
@@ -6397,6 +7318,14 @@ async function boot() {
      type-ahead untouched. */
   $("geneInput").addEventListener("paste", (e) => {
     const text = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+    const reg = parseRegion(text);
+    if (reg) {
+      e.preventDefault();
+      $("geneInput").value = "";
+      showSuggestions([]);
+      addRegion(reg);
+      return;
+    }
     if (!looksLikeList(text)) return;
     e.preventDefault();
     addGeneList(text);
@@ -6415,10 +7344,17 @@ async function boot() {
     else if (e.key === "Enter") {
       e.preventDefault();
       const raw = $("geneInput").value;
+      // A region (chr21, chr21:30,000,000-40,000,000) is checked first: its
+      // commas would otherwise read as a list separator.
+      const reg = parseRegion(raw);
+      if (reg) {
+        $("geneInput").value = "";
+        showSuggestions([]);
+        addRegion(reg);
       // A typed list wins over the highlighted suggestion: once the text holds
       // a separator the type-ahead is showing a match for only the last token,
       // and committing that alone would silently drop the rest.
-      if (looksLikeList(raw)) {
+      } else if (looksLikeList(raw)) {
         addGeneList(raw);
         $("geneInput").value = "";
         showSuggestions([]);
@@ -6458,25 +7394,31 @@ async function boot() {
     const cols = filterCols();
     // The truncation index is what the page is for, so it is the useful default.
     const col = cols.includes("clg_idx") ? "clg_idx" : cols[0];
-    filters.push({ col, op: opsFor(col)[0][0], value: "" });
+    filters.push({ col, op: opsFor(col)[0][0], value: "", g: newFilterGroup() });
     renderFilters();
-    const box = $("filterList").querySelector(".filterrow:last-child .fval");
+    // The newest rule is the last row drawn (each group ends in its "+ or" link).
+    const rowsNow = $("filterList").querySelectorAll(".filterrow");
+    const box = rowsNow.length ? rowsNow[rowsNow.length - 1].querySelector(".fval") : null;
     if (box) box.focus();
   });
   $("clearFilters").addEventListener("click", () => {
-    filters = []; renderFilters(); applyFilters();
+    filters = []; filterJoin = "and"; renderFilters(); applyFilters();
   });
   if (wormAvailable()) {
     $("wormAddFilter").addEventListener("click", () => {
       const cols = wormFilterCols();
       const col = cols.includes("clg_idx") ? "clg_idx" : cols[0];
-      wormFilters.push({ col, op: WORM_FILTERS.ops(col)[0][0], value: "" });
+      wormFilters.push({ col, op: WORM_FILTERS.ops(col)[0][0], value: "",
+                         g: newFilterGroup() });
       renderFilters(WORM_FILTERS);
-      const box = $("wormFilterList").querySelector(".filterrow:last-child .fval");
+      // The newest rule is the last row drawn (each group ends in its "+ or" link).
+    const rowsNow = $("wormFilterList").querySelectorAll(".filterrow");
+    const box = rowsNow.length ? rowsNow[rowsNow.length - 1].querySelector(".fval") : null;
       if (box) box.focus();
     });
     $("wormClearFilters").addEventListener("click", () => {
-      wormFilters = []; renderFilters(WORM_FILTERS); WORM_FILTERS.changed();
+      wormFilters = []; wormFilterJoin = "and";
+      renderFilters(WORM_FILTERS); WORM_FILTERS.changed();
     });
     renderFilters(WORM_FILTERS);
   }
@@ -6485,7 +7427,7 @@ async function boot() {
      filter rather than stacking, since "coding AND non-coding" matches nothing. */
   const setCodingFilter = (op) => {
     filters = filters.filter((f) => f.col !== GENE_GROUP_COL);
-    filters.push({ col: GENE_GROUP_COL, op, value: "protein_coding" });
+    filters.push({ col: GENE_GROUP_COL, op, value: "protein_coding", g: newFilterGroup() });
     renderFilters(); applyFilters();
   };
   const gtOk = manifest.gene_type && manifest.gene_type.available && geneTypeText;
@@ -6495,9 +7437,30 @@ async function boot() {
     $("onlyCoding").previousElementSibling.hidden = !gtOk;
   }
   $("onlyCoding").addEventListener("click", () => setCodingFilter("=="));
+  /* Same replace-not-stack rule as the coding shortcuts. Its own group, so in
+     an AND view it narrows whatever else is set. */
+  $("onlyReady").addEventListener("click", () => {
+    filters = filters.filter((f) => f.col !== QC_COL);
+    filters.push({ col: QC_COL, op: "==", value: "pass", g: newFilterGroup() });
+    renderFilters(); applyFilters();
+  });
   $("onlyNoncoding").addEventListener("click", () => setCodingFilter("!="));
 
   $("download").addEventListener("click", downloadCsv);
+  $("matrixMetric").innerHTML = MATRIX_METRICS
+    .filter(([c]) => !PCT_COLS.includes(c) || (manifest.matched && manifest.matched.available))
+    .map(([c, l]) => `<option value="${escapeHtml(c)}">${escapeHtml(l)}</option>`).join("");
+  $("downloadMatrix").addEventListener("click", downloadMatrix);
+  $("heatToggle").addEventListener("click", () => setHeatOpen(!heatOpen));
+  $("matrixMetric").addEventListener("change", () => { if (heatOpen) renderHeat(); });
+  $("matrixOrder").addEventListener("change", () => { heat = null; if (heatOpen) renderHeat(); });
+  // Redraw on a width change or a theme switch, since the canvas is sized and colored once.
+  let heatResize = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(heatResize);
+    heatResize = setTimeout(() => { if (heatOpen && !$("panelSelect").hidden) renderHeat(); }, 150);
+  });
+  $("themeToggle").addEventListener("click", () => { if (heatOpen) renderHeat(); });
 
   $("toggleCols").addEventListener("click", () => {
     showAllCols = !showAllCols;
