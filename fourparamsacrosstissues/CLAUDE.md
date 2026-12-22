@@ -1238,6 +1238,27 @@ so a plain view writes the same link it always did and old links open
 unchanged. The *Protein-coding only*, *Non-coding only* and *Analysis-ready
 only* shortcuts each replace their own rule and add it as a new group.
 
+### Gene x tissue matrix and heat map (`buildMatrix()`, `renderHeat()`)
+
+The matrix bar under the v11 results pivots `filteredRows()` (in the table's
+current sort) to one row per gene and one column per loaded tissue, in manifest
+order, for one metric from `MATRIX_METRICS`. A missing gene x tissue pair is
+blank, never 0. *Download matrix* writes `gene,genename,<tissue...>` with the
+tables' own text for table columns (`matrixCellText()`), so nothing is
+re-rounded. *Heat map* swaps the table for a canvas: one-hue teal ramp (light
+to dark; reversed in dark mode), fixed 0-1 domain for the indices and R2, 0-99 for
+the percentiles, 2nd-98th percentile for the rest. Wheel zoom about the
+pointer, drag to pan, -/+/Fit buttons, hover tooltip, click opens the gene
+page. Gene and tissue labels draw only once cells are 8-9 px or more.
+
+### The worm table header
+
+The worm table reuses `table.t-sel`, which pins `col-gene` at `left: 38px` to
+clear the checkbox column. The worm table has no checkbox column, so it carries
+`t-nocheck`, which pins it at 0; without that the gene column slid over the
+first 38 px of *Fitted curve*. `.legend[hidden]` is also needed: the legend's
+`display: flex` otherwise beats the hidden attribute.
+
 ### `qc` and Analysis-ready only
 
 `qc` is a virtual categorical column computed in the page from columns both

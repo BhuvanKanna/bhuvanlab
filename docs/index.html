@@ -287,6 +287,36 @@ select:hover { border-color: var(--accent); }
 }
 .filterempty { margin: 0; font-size: .82rem; color: var(--muted); }
 .qcfail { color: var(--muted); font-family: var(--mono); font-size: .92em; }
+
+/* ---------- two-curves note ---------- */
+.curvehelp { margin: 10px 16px 0; font-size: .82rem; color: var(--muted); }
+.curvehelp[hidden] { display: none; }
+.curvehelp summary { cursor: pointer; color: var(--accent); width: max-content; }
+.curvehelp p { margin: 6px 0; max-width: 78ch; }
+.curvehelp strong { color: var(--ink); }
+
+/* ---------- gene x tissue matrix + heat map ---------- */
+.matrixbar { gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--rule-soft); }
+.mxlabel { font-size: .8rem; color: var(--muted); }
+.mxselect { width: auto; font-size: .82rem; padding: 5px 26px 5px 8px; }
+.heatarea[hidden] { display: none; }
+.heatwrap { position: relative; margin: 0 16px; border: 1px solid var(--rule-soft);
+  border-radius: var(--r); background: var(--surface); touch-action: none; }
+.heatwrap canvas { display: block; width: 100%; cursor: crosshair; }
+.heatwrap canvas.dragging { cursor: grabbing; }
+.heattools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  padding: 10px 16px; font-size: .8rem; color: var(--muted); }
+.heattools .zoom { display: inline-flex; gap: 4px; }
+.heattools .zoom .btn { padding: 4px 10px; min-width: 34px; }
+.heatscale { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: .74rem; }
+.heatscale .bar { width: 140px; height: 10px; border-radius: 2px; border: 1px solid var(--rule-soft); }
+.heatscale .nil { width: 14px; height: 10px; border: 1px solid var(--rule); border-radius: 2px;
+  background: repeating-linear-gradient(135deg, var(--surface) 0 3px, var(--rule) 3px 4px); }
+.heattip { position: absolute; pointer-events: none; z-index: 5; background: var(--ink);
+  color: var(--paper); font-family: var(--mono); font-size: .74rem; padding: 5px 8px;
+  border-radius: var(--r); white-space: nowrap; box-shadow: var(--shadow); }
+.heattip[hidden] { display: none; }
+.heatnote { padding: 0 16px 12px; font-size: .78rem; color: var(--muted); }
 /* AND/OR groups. A group with one rule draws exactly like the old flat list;
    a group with two or more gets a thin left rule so the bracket is visible. */
 .filtergroup { display: flex; flex-direction: column; gap: 5px; }
@@ -510,6 +540,9 @@ thead th .sub {
   padding: 11px 16px; border-top: 1px solid var(--rule-soft);
   font-size: .76rem; color: var(--muted);
 }
+/* Without this the flex display above beat the hidden attribute, so the
+   legend showed under an empty or filtered-out table. */
+.legend[hidden] { display: none; }
 .legend .key { display: inline-flex; align-items: center; gap: 7px; }
 /* The two prose keys explain a whole column each, so they wrap and sit on their
    own line under the swatch row rather than fighting it for space. */
@@ -795,6 +828,10 @@ table.t-sel thead th.col-gene, table.t-sel tbody td.col-gene {
 }
 table.t-sel thead th.col-gene { z-index: 4; }
 table.t-sel tbody td.col-gene { z-index: 1; }
+/* The worm table has no checkbox column, so its gene column is the first one
+   and pins at 0. Without this it inherited the 38px offset above and slid over
+   the first 38px of the Fitted curve column, header and cells alike. */
+table.t-sel.t-nocheck thead th.col-gene, table.t-sel.t-nocheck tbody td.col-gene { left: 0; }
 table.t-sel thead th.col-gene::after, table.t-sel tbody td.col-gene::after {
   content: ""; position: absolute; top: 0; right: 0; bottom: -1px;
   width: 1px; background: var(--rule-soft);
@@ -1182,9 +1219,40 @@ tbody tr.picked:hover td { background: var(--accent-wash); filter: brightness(.9
         <button class="btn" id="toggleCols" type="button" aria-pressed="false">All columns</button>
         <button class="btn" id="download" type="button" disabled>Download CSV</button>
       </div>
+      <div class="statusbar matrixbar">
+        <label class="mxlabel" for="matrixMetric">Gene × tissue matrix of</label>
+        <select id="matrixMetric" class="mxselect" aria-label="Value in each matrix cell"></select>
+        <label class="mxlabel" for="matrixOrder">genes ordered by</label>
+        <select id="matrixOrder" class="mxselect" aria-label="Order of genes in the matrix">
+          <option value="rowmean">row average, high first</option>
+          <option value="name">gene name</option>
+          <option value="position">chromosome position</option>
+          <option value="selection">table order</option>
+        </select>
+        <span class="spacer"></span>
+        <button class="btn" id="heatToggle" type="button" aria-pressed="false" disabled>Heat map</button>
+        <button class="btn" id="downloadMatrix" type="button" disabled>Download matrix</button>
+      </div>
       <div class="progress" id="progress" hidden><i></i></div>
       <div class="banner" id="staleBanner" hidden></div>
+      <details class="curvehelp" id="curveHelp" hidden>
+        <summary>Reading the two curves</summary>
+        <p>Both columns draw the <strong>same fitted bell</strong> for the row; only the
+          horizontal axis changes.</p>
+        <p><strong>Fitted curve</strong> uses the gene's own expression scale (log2),
+          running from its lowest to its highest donor. The shaded part is where donors
+          actually are and the red line is the highest one, the ceiling. It shows the
+          shape of one gene, but every row has its own axis, so a wide bell in one row
+          and a narrow bell in another say nothing about each other.</p>
+        <p><strong>Curve coverage</strong> puts every row on the same ruler: four
+          standard deviations either side of the peak. The solid band is the slice of
+          the bell the donors cover, and the red line sits at <code>clg_z</code>. A red
+          line close to the peak means the data stops early on the high side. A thin
+          sliver means the bell is far wider than the data, so the fit is guessing.
+          Use this one to compare rows.</p>
+      </details>
       <div id="resultArea"></div>
+      <div id="heatArea" class="heatarea" hidden></div>
       <div class="legend" id="legend" hidden>
         <span class="key"><span class="swatch f"></span> observed range, <code>min</code> to <code>x_max</code></span>
         <span class="key"><span class="swatch o"></span> modeled below <code>min</code>, never observed</span>
@@ -1274,6 +1342,22 @@ tbody tr.picked:hover td { background: var(--accent-wash); filter: brightness(.9
       </div>
       <div class="progress" id="wormProgress" hidden><i></i></div>
       <dl class="wormstats" id="wormStats" hidden></dl>
+      <details class="curvehelp" id="wormCurveHelp" hidden>
+        <summary>Reading the two curves</summary>
+        <p>Both columns draw the <strong>same fitted bell</strong> for the row; only the
+          horizontal axis changes.</p>
+        <p><strong>Fitted curve</strong> uses the gene's own expression scale (log2),
+          running from its lowest to its highest donor. The shaded part is where donors
+          actually are and the red line is the highest one, the ceiling. It shows the
+          shape of one gene, but every row has its own axis, so a wide bell in one row
+          and a narrow bell in another say nothing about each other.</p>
+        <p><strong>Curve coverage</strong> puts every row on the same ruler: four
+          standard deviations either side of the peak. The solid band is the slice of
+          the bell the donors cover, and the red line sits at <code>clg_z</code>. A red
+          line close to the peak means the data stops early on the high side. A thin
+          sliver means the bell is far wider than the data, so the fit is guessing.
+          Use this one to compare rows.</p>
+      </details>
       <div id="wormArea"></div>
       <div class="legend" id="wormLegend" hidden>
         <span class="key"><span class="swatch f"></span> observed range, <code>min</code> to <code>x_max</code></span>
@@ -1502,6 +1586,18 @@ tbody tr.picked:hover td { background: var(--accent-wash); filter: brightness(.9
       <p>Every download ends with <code>qc</code>, <code>clg_pct</code>,
         <code>flr_pct</code>, <code>chr</code> and <code>start</code>, after
         <em>n_excluded</em>, so the columns before them keep their place.</p>
+
+      <h3>Gene × tissue matrix and heat map</h3>
+      <p>The bar under the results pivots the rows on screen into one row per gene
+        and one column per tissue, holding the value you pick (clg_idx, flr_idx,
+        clg_pct, flr_pct, clg_z, mean, std, R² or n). <strong>Download
+        matrix</strong> saves just that grid as a CSV; <strong>Heat map</strong>
+        draws it. Filters apply to both, and a gene × tissue pair with no row is
+        left blank (hatched on the map), never 0. On the map, scroll to zoom, drag
+        to move, hover for the value and click a cell to open the gene page.
+        Indices and R² color on their full 0–1 range and the percentiles on 0–99;
+        the other values stretch from the 2nd to the 98th percentile, so one
+        extreme fit cannot wash out the rest.</p>
 
       <h3>Combining filters</h3>
       <p>Each <strong>Add a filter</strong> starts a new group. <strong>+ or
@@ -2068,7 +2164,7 @@ const GENES_URL    = "genes.tsv";
    `BUILD_ID` and version.json are both written by docs/stamp_version.py --
    run it after editing this file, or the two silently drift apart.
    ===================================================================== */
-const BUILD_ID = "4fd80378ae84";
+const BUILD_ID = "dbdc3f7f87ed";
 const VERSION_URL = "version.json";
 const UPDATE_RECHECK_MS = 5 * 60 * 1000;
 
@@ -3239,6 +3335,19 @@ function qcCellHtml(v) {
     : `<td class="tl"><span class="qcfail" title="${t}">${escapeHtml(v)}</span></td>`;
 }
 
+/* The two curve columns. Both draw the SAME fitted bell; they differ only in
+   the x-axis. Said in the header tooltips and in the "Reading the two curves"
+   note above each table, because the legend under the table is easy to miss. */
+const CURVE_HEADS =
+  '<th class="tl nosort" title="The fitted bell drawn on this gene\'s own expression scale (log2), ' +
+  'from its lowest to its highest donor. Shows the shape of this one gene. Each row has its own ' +
+  'x-axis, so do not compare widths between rows.">Fitted curve' +
+  '<span class="sub">this gene\'s own scale</span></th>' +
+  '<th class="tl nosort" title="The same bell placed on one shared ruler, 4 standard deviations ' +
+  'either side of the peak. The solid band is the part of the bell the donors actually cover, and ' +
+  'the red line is the ceiling (clg_z). Rows are comparable.">Curve coverage' +
+  '<span class="sub">same ruler for every row</span></th>';
+
 function kindLabelOf(kind) {
   const spec = manifest.table_kinds.find((k) => k.id === kind);
   return spec ? spec.label : kind;
@@ -3841,6 +3950,9 @@ function render() {
   updateLoadNote();
   showStaleBanner();
 
+  $("curveHelp").hidden = true;
+  $("heatArea").hidden = true;
+  $("heatToggle").disabled = $("downloadMatrix").disabled = !loadedRows.length;
   if (!loadedRows.length) {
     $("download").disabled = true;
     $("addAll").disabled = true;
@@ -3894,6 +4006,21 @@ function render() {
     return;
   }
 
+  /* Heat map view: the table steps aside and the map reads the same rows. */
+  if (heatOpen) {
+    area.innerHTML = "";
+    $("legend").hidden = true;
+    $("download").disabled = false;
+    $("addAll").disabled = false;
+    renderHeat();
+    setStatus(`<strong>${rows.length.toLocaleString()}</strong> row${rows.length === 1 ? "" : "s"}` +
+              ` in the heat map` + (activeFilters().length
+                ? ` · <span class="muted">filtered from ${loadedRows.length.toLocaleString()}</span>` : ""));
+    updateFilterNote(rows.length);
+    return;
+  }
+  $("curveHelp").hidden = false;
+
   const shown = rows.slice(0, RENDER_LIMIT);
   const allPicked = rows.every((r) => workingSet.has(rowKey(r)));
 
@@ -3907,8 +4034,7 @@ function render() {
        ${allPicked ? "checked" : ""} aria-label="Add every loaded row to the working set"></th>` +
     sortableHead("__gene", "Gene", "col-gene tl") +
     sortableHead("__tissue", "Tissue", "tl") +
-    '<th class="tl nosort">Fitted curve<span class="sub">log2 units, own range</span></th>' +
-    '<th class="tl nosort">Curve coverage<span class="sub">σ from peak, fixed axis</span></th>' +
+    CURVE_HEADS +
     cols.map((c) => sortableHead(c, SHORT_LABEL[c] || c)).join("");
 
   const body = shown.map((r) => {
@@ -4064,6 +4190,333 @@ function render() {
   if (m.route === "gene") msg += ` · <span class="muted">gene-major</span>`;
   setStatus(msg);
   updateFilterNote(rows.length);
+}
+
+/* =====================================================================
+   Gene x tissue matrix and heat map
+
+   Both read the rows the table shows (filteredRows(), so filters apply) and
+   pivot them: one row per gene, one column per loaded tissue, one value per
+   cell from the metric picked in the matrix bar. A gene x tissue pair that is
+   not in the rows (not loaded, filtered out, or no table row) is a blank cell,
+   never a zero.
+   ===================================================================== */
+const MATRIX_METRICS = [
+  ["clg_idx", "clg_idx"], [IDK_FLR_IDX_COL, "flr_idx"],
+  [CLG_PCT_COL, "clg_pct (expression-matched)"], [FLR_PCT_COL, "flr_pct (expression-matched)"],
+  ["clg_z", "clg_z"], ["mean", "mean"], ["std", "std"], [R2_COL, "R²"], ["n_obs", "n"]
+];
+/* Fixed color domains where the scale has natural ends; the others stretch
+   from the 2nd to the 98th percentile so one degenerate fit (clg_z reaches 1e5)
+   cannot flatten the rest of the map. */
+const MATRIX_DOMAIN = {
+  clg_idx: [0, 1], [IDK_FLR_IDX_COL]: [0, 1], [CLG_PCT_COL]: [0, 99],
+  [FLR_PCT_COL]: [0, 99], [R2_COL]: [0, 1]
+};
+let heatOpen = false;
+let heat = null;                   // view state, rebuilt when the data changes
+
+function matrixCellValue(r, col) {
+  if (JOINED_COLS.includes(col)) return joinedValueOf(r, col);
+  const v = numOf(r.fields, loadedColIdx, col);
+  return Number.isFinite(v) ? v : null;
+}
+
+/* The CSV keeps the tables' own text where there is one, so a value is never
+   re-rounded on its way out; computed columns print as the page shows them. */
+function matrixCellText(r, col) {
+  if (col === IDK_FLR_IDX_COL) return idkFlrIdxText(r);
+  if (col === R2_COL) return csvR2(rSquaredOf(r));
+  if (JOINED_COLS.includes(col)) { const v = joinedValueOf(r, col); return v === null ? "" : String(v); }
+  const i = loadedColIdx ? loadedColIdx[col] : undefined;
+  return i === undefined ? "" : String(r.fields[i] ?? "").trim();
+}
+
+function buildMatrix(col, order) {
+  const rows = sortRows(filteredRows(), sortCol, sortDir, loadedColIdx);
+  const present = new Set(rows.map((r) => r.tissue));
+  const tissues = manifest.tissues.filter((t) => present.has(t));
+  const tIdx = new Map(tissues.map((t, j) => [t, j]));
+  const byGene = new Map();
+  for (const r of rows) {
+    if (!byGene.has(r.gi)) byGene.set(r.gi, { vals: new Array(tissues.length).fill(null),
+                                              rows: new Array(tissues.length).fill(null) });
+    const g = byGene.get(r.gi), j = tIdx.get(r.tissue);
+    g.vals[j] = matrixCellValue(r, col);
+    g.rows[j] = r;
+  }
+  let genes = Array.from(byGene.keys());
+  const rowMean = (gi) => {
+    const v = byGene.get(gi).vals.filter((x) => x !== null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : -Infinity;
+  };
+  if (order === "rowmean") {
+    const m = new Map(genes.map((gi) => [gi, rowMean(gi)]));
+    genes.sort((a, b) => m.get(b) - m.get(a) || (SYM[a] || "").localeCompare(SYM[b] || ""));
+  } else if (order === "name") {
+    genes.sort((a, b) => (SYM[a] || GID[a]).localeCompare(SYM[b] || GID[b]));
+  } else if (order === "position") {
+    const k = (gi) => chrRank(geneChrOf(gi)) * 1e10 + (geneStartOf(gi) || 0);
+    genes.sort((a, b) => k(a) - k(b));
+  }
+  // "selection": first appearance in the table's current sort, already the Map order.
+  return { col, genes, tissues, byGene };
+}
+
+function matrixLabel(col) {
+  const m = MATRIX_METRICS.find(([c]) => c === col);
+  return m ? m[1].replace(/ \(.*\)$/, "") : exportName(col);
+}
+
+function downloadMatrix() {
+  const col = $("matrixMetric").value;
+  const mx = buildMatrix(col, $("matrixOrder").value);
+  if (!mx.genes.length) return;
+  const lines = [["gene", "genename"].concat(mx.tissues).map(csvCell).join(",")];
+  for (const gi of mx.genes) {
+    const g = mx.byGene.get(gi);
+    lines.push([GID[gi], SYM[gi] || ""]
+      .concat(g.rows.map((r) => (r ? matrixCellText(r, col) : "")))
+      .map(csvCell).join(","));
+  }
+  saveCsv(lines, `matrix_${exportName(col)}_${mx.genes.length}genes_x_${mx.tissues.length}tissues.csv`);
+}
+
+/* ---- color: one hue (the page's teal accent), light to dark; dark mode runs
+   the other way so high values stay the loud end against a dark surface. ---- */
+function hexToRgb(h) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim());
+  if (!m) return [128, 128, 128];
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function isDarkTheme() {
+  const [r, g, b] = hexToRgb(getComputedStyle(document.documentElement)
+    .getPropertyValue("--surface"));
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 128;
+}
+function heatRamp() {
+  return isDarkTheme()
+    ? ["#22414d", "#285c70", "#2f7f99", "#4fb3d0", "#a6e2f2"]
+    : ["#e3f0f4", "#a9d0dc", "#5ea6bd", "#1f7590", "#0b3b4b"];
+}
+function rampColor(stops, t) {
+  t = Math.max(0, Math.min(1, t));
+  const x = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), f = x - i;
+  const a = hexToRgb(stops[i]), b = hexToRgb(stops[i + 1]);
+  // Interpolate in linear light, not sRGB, so mid-tones do not go muddy.
+  const lin = (c) => Math.pow(c / 255, 2.2), enc = (c) => Math.round(255 * Math.pow(c, 1 / 2.2));
+  return `rgb(${[0, 1, 2].map((k) => enc(lin(a[k]) + (lin(b[k]) - lin(a[k])) * f)).join(",")})`;
+}
+function matrixDomain(mx) {
+  if (MATRIX_DOMAIN[mx.col]) return MATRIX_DOMAIN[mx.col];
+  const v = [];
+  for (const g of mx.byGene.values()) for (const x of g.vals) if (x !== null) v.push(x);
+  if (!v.length) return [0, 1];
+  v.sort((a, b) => a - b);
+  const q = (p) => v[Math.min(v.length - 1, Math.max(0, Math.round(p * (v.length - 1))))];
+  const lo = q(0.02), hi = q(0.98);
+  return hi > lo ? [lo, hi] : [lo, lo + 1];
+}
+
+function renderHeat() {
+  const area = $("heatArea");
+  if (!heatOpen || !loadedRows.length) { area.hidden = true; return; }
+  area.hidden = false;
+  const col = $("matrixMetric").value;
+  const mx = buildMatrix(col, $("matrixOrder").value);
+  if (!mx.genes.length) {
+    area.innerHTML = '<div class="note"><h2>Nothing to map</h2><p>No rows match the filters.</p></div>';
+    return;
+  }
+  const dom = matrixDomain(mx);
+  const stops = heatRamp();
+  const fmtV = (v) => v === null ? "no value"
+    : (Number.isInteger(v) ? String(v) : Math.abs(v) >= 100 ? v.toFixed(1) : v.toPrecision(3));
+  area.innerHTML = `
+    <div class="heattools">
+      <span class="zoom" role="group" aria-label="Zoom">
+        <button class="btn" type="button" data-zoom="out" aria-label="Zoom out">−</button>
+        <button class="btn" type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <button class="btn" type="button" data-zoom="fit">Fit</button>
+      </span>
+      <span class="heatscale" aria-label="Color scale">
+        ${escapeHtml(matrixLabel(col))}
+        <span>${escapeHtml(fmtV(dom[0]))}</span>
+        <span class="bar" style="background:linear-gradient(90deg,${stops.join(",")})"></span>
+        <span>${escapeHtml(fmtV(dom[1]))}${MATRIX_DOMAIN[col] ? "" : " (2nd–98th pct)"}</span>
+        <span class="nil"></span><span>no value</span>
+      </span>
+      <span><strong>${mx.genes.length.toLocaleString()}</strong> genes ×
+        <strong>${mx.tissues.length}</strong> tissues</span>
+    </div>
+    <div class="heatwrap"><canvas role="img"
+      aria-label="Heat map of ${escapeHtml(matrixLabel(col))}, ${mx.genes.length} genes by ${mx.tissues.length} tissues"></canvas>
+      <div class="heattip" hidden></div></div>
+    <p class="heatnote">Scroll over the map to zoom, drag to move, and click a cell to open
+      that gene. Genes are rows and tissues are columns, in the same filters as the
+      table. A hatched cell has no value for that gene in that tissue.</p>`;
+
+  const wrap = area.querySelector(".heatwrap"), cv = area.querySelector("canvas"),
+        tip = area.querySelector(".heattip");
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue("--ink").trim(), muted = css.getPropertyValue("--muted").trim(),
+        surface = css.getPropertyValue("--surface").trim(), rule = css.getPropertyValue("--rule").trim();
+  const nG = mx.genes.length, nT = mx.tissues.length;
+  const narrow = wrap.clientWidth < 600;
+  const W = wrap.clientWidth, H = Math.round(Math.min(window.innerHeight * 0.72, 760, Math.max(260, 140 + nG * 22)));
+  const LW = narrow ? 76 : 130, LH = narrow ? 92 : 132;   // label gutters
+  const PW = W - LW - 8, PH = H - LH - 8;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px";
+  const ctx = cv.getContext("2d");
+
+  // Fit: the whole matrix in view, cells capped so a 5-gene map is not giant.
+  const fitW = Math.min(PW / nT, 46), fitH = Math.min(PH / nG, 24);
+  const st = heat && heat.key === `${col}|${nG}|${nT}` ? heat
+    : { key: `${col}|${nG}|${nT}`, k: 1, ox: 0, oy: 0 };
+  heat = st;
+  const cw = () => fitW * st.k, ch = () => fitH * st.k;
+  const clamp = () => {
+    st.ox = Math.max(0, Math.min(st.ox, Math.max(0, nT * cw() - PW)));
+    st.oy = Math.max(0, Math.min(st.oy, Math.max(0, nG * ch() - PH)));
+  };
+  const colorOf = (v) => rampColor(stops, (v - dom[0]) / (dom[1] - dom[0]));
+
+  function draw() {
+    clamp();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const w = cw(), h = ch();
+    const j0 = Math.max(0, Math.floor(st.ox / w)), j1 = Math.min(nT - 1, Math.ceil((st.ox + PW) / w));
+    const i0 = Math.max(0, Math.floor(st.oy / h)), i1 = Math.min(nG - 1, Math.ceil((st.oy + PH) / h));
+    const gap = w >= 6 && h >= 6 ? 1 : 0;         // a surface gap between cells once they are big enough
+    ctx.save();
+    ctx.beginPath(); ctx.rect(LW, LH, PW, PH); ctx.clip();
+    for (let i = i0; i <= i1; i++) {
+      const g = mx.byGene.get(mx.genes[i]);
+      const y = LH + i * h - st.oy;
+      for (let j = j0; j <= j1; j++) {
+        const x = LW + j * w - st.ox, v = g.vals[j];
+        if (v === null) {
+          ctx.fillStyle = surface; ctx.fillRect(x, y, w - gap, Math.max(h - gap, 0.6));
+          if (w >= 5 && h >= 5) {
+            ctx.save(); ctx.globalAlpha = 0.55;
+            ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.beginPath();
+            ctx.moveTo(x + 1, y + h - gap - 1); ctx.lineTo(x + w - gap - 1, y + 1); ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          ctx.fillStyle = colorOf(v);
+          ctx.fillRect(x, y, w - gap, Math.max(h - gap, 0.6));
+        }
+      }
+    }
+    ctx.restore();
+    // Labels, only when there is room to read them.
+    ctx.fillStyle = surface; ctx.fillRect(0, 0, LW, H); ctx.fillRect(0, 0, W, LH);
+    ctx.font = `${narrow ? 10 : 11}px "IBM Plex Mono", ui-monospace, monospace`;
+    if (h >= 8) {
+      ctx.save(); ctx.beginPath(); ctx.rect(0, LH, LW, PH); ctx.clip();
+      ctx.fillStyle = ink; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.font = `${Math.min(narrow ? 10 : 11, Math.floor(h) + 1)}px "IBM Plex Mono", ui-monospace, monospace`;
+      for (let i = i0; i <= i1; i++) {
+        const gi = mx.genes[i];
+        ctx.fillText((SYM[gi] || GID[gi]).slice(0, narrow ? 9 : 16), LW - 6, LH + i * h - st.oy + h / 2);
+      }
+      ctx.restore();
+    } else {
+      ctx.fillStyle = muted; ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.fillText(`${nG.toLocaleString()} genes`, LW - 6, LH + 2);
+      ctx.fillText("zoom in", LW - 6, LH + 16);
+      ctx.fillText("for names", LW - 6, LH + 30);
+    }
+    ctx.font = `${narrow ? 10 : 11}px "IBM Plex Mono", ui-monospace, monospace`;
+    if (w < 9) {
+      ctx.fillStyle = muted; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(`${nT} tissues · zoom in for names`, LW, LH - 6);
+    } else {
+      ctx.save(); ctx.beginPath(); ctx.rect(LW, 0, PW, LH); ctx.clip();
+      ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      for (let j = j0; j <= j1; j++) {
+        ctx.save();
+        ctx.translate(LW + j * w - st.ox + w / 2, LH - 6);
+        ctx.rotate(-Math.PI / 3);
+        ctx.fillText(tissueLabel(mx.tissues[j]).slice(0, narrow ? 14 : 22), 0, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.strokeStyle = rule; ctx.lineWidth = 1;
+    ctx.strokeRect(LW + 0.5, LH + 0.5, Math.min(PW, nT * w) - 1, Math.min(PH, nG * h) - 1);
+  }
+
+  const cellAt = (px, py) => {
+    if (px < LW || py < LH || px > LW + PW || py > LH + PH) return null;
+    const j = Math.floor((px - LW + st.ox) / cw()), i = Math.floor((py - LH + st.oy) / ch());
+    return i >= 0 && i < nG && j >= 0 && j < nT ? { i, j } : null;
+  };
+  const zoomAt = (factor, px, py) => {
+    const k2 = Math.max(1, Math.min(st.k * factor, Math.max(60, nG / 4)));
+    const f = k2 / st.k;
+    st.ox = (st.ox + (px - LW)) * f - (px - LW);
+    st.oy = (st.oy + (py - LH)) * f - (py - LH);
+    st.k = k2; draw();
+  };
+  area.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => {
+    const z = b.dataset.zoom;
+    if (z === "fit") { st.k = 1; st.ox = st.oy = 0; draw(); }
+    else zoomAt(z === "in" ? 2 : 0.5, LW + PW / 2, LH + PH / 2);
+  }));
+  cv.addEventListener("wheel", (e) => {
+    const r = cv.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    if (!cellAt(px, py)) return;
+    e.preventDefault();
+    zoomAt(e.deltaY < 0 ? 1.25 : 0.8, px, py);
+  }, { passive: false });
+  let drag = null, moved = false;
+  cv.addEventListener("pointerdown", (e) => {
+    drag = { x: e.clientX, y: e.clientY, ox: st.ox, oy: st.oy }; moved = false;
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener("pointermove", (e) => {
+    const r = cv.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; cv.classList.add("dragging"); }
+      if (moved) { st.ox = drag.ox - dx; st.oy = drag.oy - dy; draw(); tip.hidden = true; return; }
+    }
+    const c = cellAt(px, py);
+    if (!c) { tip.hidden = true; return; }
+    const gi = mx.genes[c.i], v = mx.byGene.get(gi).vals[c.j];
+    tip.textContent = `${SYM[gi] || GID[gi]} · ${tissueLabel(mx.tissues[c.j])} · ` +
+                      `${matrixLabel(col)} ${fmtV(v)}`;
+    tip.hidden = false;
+    const tx = Math.min(px + 14, W - tip.offsetWidth - 4);
+    tip.style.left = Math.max(4, tx) + "px";
+    tip.style.top = (py + 16 + tip.offsetHeight > H ? py - tip.offsetHeight - 8 : py + 16) + "px";
+  });
+  const end = (e) => {
+    if (drag && !moved) {
+      const r = cv.getBoundingClientRect();
+      const c = cellAt(e.clientX - r.left, e.clientY - r.top);
+      if (c && mx.byGene.get(mx.genes[c.i]).rows[c.j]) openDetail(mx.genes[c.i], mx.tissues[c.j]);
+    }
+    drag = null; cv.classList.remove("dragging");
+  };
+  cv.addEventListener("pointerup", end);
+  cv.addEventListener("pointercancel", () => { drag = null; cv.classList.remove("dragging"); });
+  cv.addEventListener("pointerleave", () => { tip.hidden = true; });
+  draw();
+}
+
+function setHeatOpen(open) {
+  heatOpen = open;
+  $("heatToggle").textContent = open ? "Table" : "Heat map";
+  $("heatToggle").setAttribute("aria-pressed", String(open));
+  render();
 }
 
 /* =====================================================================
@@ -6378,6 +6831,7 @@ function renderWorm() {
           <p>No gene${inSel} passes every column filter. Loosen or clear
           them above.</p></div>`;
     $("wormLegend").hidden = true;
+    $("wormCurveHelp").hidden = true;
     $("wormDownload").disabled = true;
     setWormStatus(`<strong>0</strong> of ${wormBaseRows().length.toLocaleString()} genes`);
     return;
@@ -6391,8 +6845,7 @@ function renderWorm() {
 
   const head =
     sortableHead("__gene", "Gene", "col-gene tl") +
-    '<th class="tl nosort">Fitted curve<span class="sub">log2 units, own range</span></th>' +
-    '<th class="tl nosort">Curve coverage<span class="sub">σ from peak, fixed axis</span></th>' +
+    CURVE_HEADS +
     cols.map((c) => sortableHead(c, SHORT_LABEL[c] || c)).join("");
 
   const body = shown.map((f) => {
@@ -6432,8 +6885,9 @@ function renderWorm() {
     : "";
 
   area.innerHTML = capped +
-    `<div class="tablewrap"><table class="t-sel"><thead><tr>${head}</tr></thead>` +
+    `<div class="tablewrap"><table class="t-sel t-nocheck"><thead><tr>${head}</tr></thead>` +
     `<tbody>${body}</tbody></table></div>`;
+  $("wormCurveHelp").hidden = false;
 
   area.querySelectorAll("th[data-col]").forEach((th) => {
     th.addEventListener("click", () => {
@@ -6993,6 +7447,20 @@ async function boot() {
   $("onlyNoncoding").addEventListener("click", () => setCodingFilter("!="));
 
   $("download").addEventListener("click", downloadCsv);
+  $("matrixMetric").innerHTML = MATRIX_METRICS
+    .filter(([c]) => !PCT_COLS.includes(c) || (manifest.matched && manifest.matched.available))
+    .map(([c, l]) => `<option value="${escapeHtml(c)}">${escapeHtml(l)}</option>`).join("");
+  $("downloadMatrix").addEventListener("click", downloadMatrix);
+  $("heatToggle").addEventListener("click", () => setHeatOpen(!heatOpen));
+  $("matrixMetric").addEventListener("change", () => { if (heatOpen) renderHeat(); });
+  $("matrixOrder").addEventListener("change", () => { heat = null; if (heatOpen) renderHeat(); });
+  // Redraw on a width change or a theme switch, since the canvas is sized and colored once.
+  let heatResize = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(heatResize);
+    heatResize = setTimeout(() => { if (heatOpen && !$("panelSelect").hidden) renderHeat(); }, 150);
+  });
+  $("themeToggle").addEventListener("click", () => { if (heatOpen) renderHeat(); });
 
   $("toggleCols").addEventListener("click", () => {
     showAllCols = !showAllCols;
